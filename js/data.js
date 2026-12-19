@@ -80,36 +80,37 @@ export function generateLevel(levelNumber) {
 }
 
 export const ECONOMY = { daily: 75, win: 40, hammer: 50, shuffle: 35, initial: 120, day: 86_400_000 };
+export const SNOWFLAKE = '❄️';
 
 export const TEXT = {
   ru: {
-    title:'Новогодний Уют', subtitle:'Собирай звёзды. Украшай дом.', location:'Три в ряд · Гостиная', hero:'Саша',
+    title:'Новогодний Уют', location:'Гостиная', hero:'Саша',
     prologueWelcome:'До Нового года всего пара дней, а в новом доме ни ёлки, ни огоньков! Надо скорее превратить эту пустую гостиную в настоящую новогоднюю сказку.',
-    prologueTidy:'Начнём с коробок. Открой «Задачи» и нажми «Украсить за ★ 1» у первой задачи.',
+    prologueTidy:'Начнём с коробок. Открой «Задачи» и нажми «Украсить ★ 1» у первой задачи.',
     prologuePlay:'Отлично, стало просторнее! Впереди ещё много дел: тёплые обои, огонь в камине, нарядная ёлка и подарки. Пора взяться за дело и собрать звёзды для следующих украшений!',
     progress:'Новогодний уют:', decorated:'Украшено:', locked:'Закрыто', upgradeAvailable:'Есть улучшение', earn:'Добыть ★', welcomeStar:'Подарок от Саши  ★ +1',
-    stars:'Звёзды', coins:'Монеты', tasks:'Задачи', level:'Уровень', ranking:'Рейтинг', daily:'Подарок дня', sound:'Звук',
+    stars:'Звёзды', snowflakes:'Снежинки', tasks:'Задачи', level:'Уровень', ranking:'Рейтинг', daily:'Подарок дня', sound:'Звук',
     goals:'Цели', moves:'Ходы', hammer:'Ледяной молоток', shuffle:'Перемешать', close:'Закрыть', back:'В гостиную',
-    buy:'Украсить за ★ 1', choose:'Выбери стиль', complete:'Дом готов к Новому году!',
+    buy:'Украсить ★ 1', choose:'Выбери стиль', complete:'Дом готов к Новому году!',
     won:'Уровень пройден!', lost:'Ходы закончились', retry:'Заново', next:'Дальше', double:'Удвоить награду ×2', doubled:'Награда удвоена',
-    extra:'+5 ходов', ad:'Реклама', adMissing:'Реклама сейчас недоступна.', insufficient:'Не хватает монет.',
-    pickCell:'Выбери фишку для молотка.', reshuffled:'Фишки перемешаны', reward:'Забрать', gifted:'Монеты получены!',
+    extra:'+5 ходов', ad:'Реклама', adMissing:'Реклама сейчас недоступна.', insufficient:'Не хватает снежинок.',
+    pickCell:'Выбери фишку для молотка.', reshuffled:'Фишки перемешаны', reward:'Забрать', gifted:'Снежинки получены!',
     dailyWait:'Следующий подарок через', hr:'ч', min:'м', you:'Ты', player:'Игрок', emptyRanking:'Пройди уровень, чтобы попасть в рейтинг.',
     exit:'Вернуться в гостиную?', exitBody:'Текущий уровень начнётся заново.', keep:'Продолжить', board:'Поле 8 на 8. Используй стрелки и Enter.',
     ice:'Лёд', drop:'Золотые игрушки', gems:['Ёлочный шар','Снежинка','Мандарин','Пряник','Леденец','Подарок']
   },
   en: {
-    title:'Holiday Home', subtitle:'Earn stars. Make the house feel like home.', location:'Match 3 · Living room', hero:'Sasha',
+    title:'Holiday Home', location:'Living room', hero:'Sasha',
     prologueWelcome:'New Year is just a few days away, and the new house has no tree or lights! Let’s turn this empty living room into a real holiday wonderland.',
-    prologueTidy:'Let’s start with the boxes. Open Tasks and choose “Decorate for ★ 1” on the first task.',
+    prologueTidy:'Let’s start with the boxes. Open Tasks and choose “Decorate ★ 1” on the first task.',
     prologuePlay:'There’s so much more room now! We still have warm wallpaper, a crackling fire, a festive tree, and presents to look forward to. Let’s get to work and earn some stars for the next decorations!',
     progress:'Holiday Home:', decorated:'Decorated:', locked:'Locked', upgradeAvailable:'Upgrade ready', earn:'Earn ★', welcomeStar:'A gift from Sasha  ★ +1',
-    stars:'Stars', coins:'Coins', tasks:'Tasks', level:'Level', ranking:'Leaderboard', daily:'Daily gift', sound:'Sound',
+    stars:'Stars', snowflakes:'Snowflakes', tasks:'Tasks', level:'Level', ranking:'Leaderboard', daily:'Daily gift', sound:'Sound',
     goals:'Goals', moves:'Moves', hammer:'Ice hammer', shuffle:'Shuffle', close:'Close', back:'Living room',
-    buy:'Decorate for ★ 1', choose:'Choose a style', complete:'The house is ready for New Year!',
+    buy:'Decorate ★ 1', choose:'Choose a style', complete:'The house is ready for New Year!',
     won:'Level complete!', lost:'Out of moves', retry:'Try again', next:'Continue', double:'Double reward ×2', doubled:'Reward doubled',
-    extra:'+5 moves', ad:'Ad', adMissing:'An ad is unavailable right now.', insufficient:'You need more coins.',
-    pickCell:'Choose a tile for the hammer.', reshuffled:'Tiles shuffled', reward:'Claim', gifted:'Coins collected!',
+    extra:'+5 moves', ad:'Ad', adMissing:'An ad is unavailable right now.', insufficient:'You need more snowflakes.',
+    pickCell:'Choose a tile for the hammer.', reshuffled:'Tiles shuffled', reward:'Claim', gifted:'Snowflakes collected!',
     dailyWait:'Next gift in', hr:'h', min:'m', you:'You', player:'Player', emptyRanking:'Beat a level to join the leaderboard.',
     exit:'Return to the living room?', exitBody:'This attempt will reset.', keep:'Keep playing', board:'8 by 8 board. Use arrow keys and Enter.',
     ice:'Ice', drop:'Golden ornaments', gems:['Bauble','Snowflake','Mandarin','Gingerbread','Candy cane','Present']

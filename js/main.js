@@ -1,7 +1,7 @@
 import { createPlatform } from './platform.js';
 import { createAudio } from './audio.js';
 import { preloadAssets, drawAsset, drawIce, drawOrnament } from './assets.js';
-import { generateLevel, TASKS, TEXT, ECONOMY } from './data.js';
+import { generateLevel, TASKS, TEXT, ECONOMY, SNOWFLAKE } from './data.js';
 import { createRoom } from './room.js';
 import { Match3, renderBoard, SIZE } from './match3.js';
 
@@ -9,15 +9,15 @@ const platform = createPlatform({ namespace:'holiday_home',leaderboard:'holiday_
 const audio = createAudio();
 const $ = id => document.getElementById(id);
 const ui = Object.fromEntries([
-  'topbar','room','game','stars','coins','ranking','daily','language','sound','room-art','room-fx','room-hotspots',
+  'topbar','room','game','stars','stars-value','snowflakes','snowflakes-value','ranking','daily','language','sound','room-art','room-fx','room-hotspots',
   'speech','speech-text','avatar','speech-close','speech-next','tasks','task-badge','play','play-level','board','combo','objectives',
-  'moves','level-title','back','hammer','shuffle','modal','modal-title','modal-content','modal-actions','modal-close',
+  'moves','level-title','back','hammer','shuffle','hammer-cost','shuffle-cost','modal','modal-title','modal-content','modal-actions','modal-close',
   'modal-mark','toast','progress-label','room-progress'
 ].map(id=>[id,$(id)]));
 
 const SAVE_KEY='progress';
 const GUIDE={welcome:'prologueWelcome',tidy:'prologueTidy',play:'prologuePlay'};
-const initial = { level:1, stars:0, coins:ECONOMY.initial, decor:{}, lastGift:0, score:0, prologue:'welcome', muted:false };
+const initial = { level:1, stars:0, snowflakes:ECONOMY.initial, decor:{}, lastGift:0, score:0, prologue:'welcome', muted:false };
 const integer = (value,fallback=0,min=0) => Number.isSafeInteger(value) && value>=min?value:fallback;
 function restore(saved) {
   const source=saved ?? {};
@@ -31,7 +31,7 @@ function restore(saved) {
   // Older saves could stop here before the free cleanup, with no star to spend.
   const stars=Math.max(integer(source.stars),prologue==='tidy'?1:0);
   return {
-    level:integer(source.level,1,1),stars,coins:integer(source.coins,ECONOMY.initial),
+    level:integer(source.level,1,1),stars,snowflakes:integer(source.snowflakes,integer(source.coins,ECONOMY.initial)),
     score:integer(source.score),lastGift:integer(source.lastGift),prologue,
     muted:Boolean(source.muted),language:Object.hasOwn(TEXT,source.language)?source.language:undefined,decor
   };
@@ -39,7 +39,7 @@ function restore(saved) {
 
 let state={...initial};
 let language='ru';
-const t = key => TEXT[language][key];
+const t = key => TEXT[language]?.[key] ?? TEXT.ru[key] ?? '';
 let model, screen='room', modal, speaker, animation, frame, elapsed=0, boardPx=0, boardRatio=1;
 let selected=-1, cursor=-1, pressed=null, hammer=false, finished=false, doubled=false, extraUsed=false;
 let activeFocus = !document.hidden && document.hasFocus();
@@ -74,18 +74,18 @@ function toast(text) {
   toastTimer=setTimeout(()=>{ui.toast.hidden=true;},2100);
 }
 function spent(amount){
-  if(state.coins<amount){toast(t('insufficient'));return false;}
-  state.coins-=amount;save();header();return true;
+  if(state.snowflakes<amount){toast(t('insufficient'));return false;}
+  state.snowflakes-=amount;save();header();return true;
 }
 function dailyRemaining(){return Math.max(0,ECONOMY.day-(Date.now()-state.lastGift));}
 function progressText(key,completed){return t(key)+' '+number(completed)+' / '+TASKS.length;}
 function header() {
   const completed=Object.keys(state.decor).length;
   const canDecorate=state.stars>=1 && completed<TASKS.length;
-  ui.stars.textContent='★ '+number(state.stars);
+  ui['stars-value'].textContent=number(state.stars);
   ui.stars.setAttribute('aria-label',t('stars')+' '+state.stars);
-  ui.coins.textContent='◉ '+number(state.coins);
-  ui.coins.setAttribute('aria-label',t('coins')+' '+state.coins);
+  ui['snowflakes-value'].textContent=number(state.snowflakes);
+  ui.snowflakes.setAttribute('aria-label',t('snowflakes')+' '+state.snowflakes);
   ui.daily.classList.toggle('ready',!dailyRemaining());
   ui['task-badge'].hidden=!canDecorate;
   ui['progress-label'].textContent=progressText('progress',completed);
@@ -103,6 +103,7 @@ function header() {
 function translate(){
   document.documentElement.lang=language;
   document.title=t('title')+' · '+(language==='ru'?'Три в ряд':'Match 3');
+  ui.room.setAttribute('aria-label',t('location'));
   document.querySelectorAll('[data-text]').forEach(node=>{node.textContent=t(node.dataset.text);});
   const labels={ranking:'ranking',daily:'daily',sound:'sound',back:'back','modal-close':'close','speech-close':'close',board:'board'};
   for(const [id,key] of Object.entries(labels)){
@@ -110,6 +111,10 @@ function translate(){
     if(id!=='board') ui[id].title=t(key);
   }
   ui.language.setAttribute('aria-label',language==='ru'?'English':'Русский');
+  for(const key of ['hammer','shuffle']){
+    ui[key+'-cost'].textContent=SNOWFLAKE+' '+number(ECONOMY[key]);
+    ui[key].setAttribute('aria-label',t(key)+' · '+t('snowflakes')+' '+number(ECONOMY[key]));
+  }
   say(speaker);header();paintRoom();
 }
 function paintRoom(){room.update(state.decor,Object.fromEntries(TASKS.map(task=>[task.id,task.label[language]])));}
@@ -249,7 +254,7 @@ function checkOutcome(){
   if(finished) return;
   if(model.won){
     finished=true;audio.playWin();
-    state.level++;state.stars++;state.coins+=ECONOMY.win;state.score+=model.score;
+    state.level++;state.stars++;state.snowflakes+=ECONOMY.win;state.score+=model.score;
     save();header();void platform.submitScore(state.score);
     open({kind:'win'});
   }else if(!model.moves){
@@ -311,7 +316,7 @@ ui.board.addEventListener('keydown',event=>{
 ui.board.addEventListener('blur',()=>{cursor=-1;dirty=true;});
 ui.hammer.addEventListener('click',()=>{
   if(!canPlay()) return;
-  if(!hammer && state.coins<ECONOMY.hammer){toast(t('insufficient'));return;}
+  if(!hammer && state.snowflakes<ECONOMY.hammer){toast(t('insufficient'));return;}
   hammer=!hammer;selected=-1;gameHud();dirty=true;
   if(hammer) toast(t('pickCell'));
 });
@@ -346,6 +351,18 @@ function button(name,action,{primary=false,disabled=false}={}){
   ui['modal-actions'].append(element);
 }
 function modalText(text){ui['modal-content'].textContent=text;}
+function showReward(snowflakes,stars=0){
+  const summary=document.createElement('div');
+  summary.className='reward-summary';
+  const items=stars?[[stars,'★','stars'],[snowflakes,SNOWFLAKE,'snowflakes']]:[[snowflakes,SNOWFLAKE,'snowflakes']];
+  for(const [amount,symbol,key] of items){
+    const item=document.createElement('strong');
+    item.textContent=symbol+' +'+number(amount);
+    item.setAttribute('aria-label',t(key)+' +'+number(amount));
+    summary.append(item);
+  }
+  ui['modal-content'].append(summary);
+}
 function updateGiftCountdown(){
   const minutes=Math.ceil(dailyRemaining()/60000);
   modalText(t('dailyWait')+' '+Math.floor(minutes/60)+' '+t('hr')+' '+minutes%60+' '+t('min'));
@@ -396,6 +413,7 @@ function renderPlanner(){
     const label=document.createElement('span');
     const locked=offset>0;
     item.className=locked?'task-row locked':'task-row current';
+    item.dataset.task=task.id;
     icon.className='task-icon';
     icon.setAttribute('aria-hidden','true');
     icon.textContent=task.icon;
@@ -411,7 +429,7 @@ function renderPlanner(){
       const action=document.createElement('button');
       const canBuy=state.stars>=task.cost;
       action.type='button';
-      action.className='primary task-action';
+      action.className=canBuy?'primary task-action':'blue task-action';
       action.textContent=t(canBuy?'buy':'earn');
       action.addEventListener('click',()=>{
         if(!canBuy) enterLevel();
@@ -451,7 +469,7 @@ function renderModal(){
   ui['modal-content'].replaceChildren();
   ui['modal-actions'].replaceChildren();
   ui['modal-close'].disabled=ad;
-  ui['modal-mark'].textContent=({tasks:'✦',style:'✎',win:'★',loss:'◇',daily:'🎁',ranking:'♛',exit:'⌂'})[kind];
+  ui['modal-mark'].textContent=({tasks:'▤',style:'✎',win:'★',loss:'❄',daily:'🎁',ranking:'🏆',exit:'⌂'})[kind];
   ui['modal-title'].textContent=t(({tasks:'tasks',style:'choose',win:'won',loss:'lost',daily:'daily',ranking:'ranking',exit:'exit'})[kind]);
   if(ad){modalText(t('ad')+'…');return;}
 
@@ -478,10 +496,10 @@ function renderModal(){
     const left=dailyRemaining();
     view.waiting=left>0;
     if(!left){
-      modalText('◉ +'+ECONOMY.daily);
+      showReward(ECONOMY.daily);
       button(t('reward'),()=>{
         if(dailyRemaining()) return;
-        state.lastGift=Date.now();state.coins+=ECONOMY.daily;save();header();audio.playReward();close();toast(t('gifted'));
+        state.lastGift=Date.now();state.snowflakes+=ECONOMY.daily;save();header();audio.playReward();close();toast(t('gifted'));
       },{primary:true});
     }else updateGiftCountdown();
   }
@@ -498,11 +516,11 @@ function renderModal(){
     ui['modal-content'].append(list);
   }
   if(kind==='win'){
-    modalText('★ +1    ◉ +'+ECONOMY.win*(doubled?2:1));
+    showReward(ECONOMY.win*(doubled?2:1),1);
     button(t('back'),()=>void advert(leaveLevel,false),{primary:true});
     button(t(doubled?'doubled':'double'),()=>void advert(()=>{
       if(doubled) return;
-      doubled=true;state.coins+=ECONOMY.win;save();header();audio.playReward();
+      doubled=true;state.snowflakes+=ECONOMY.win;save();header();audio.playReward();
     }),{disabled:doubled});
   }
   if(kind==='loss'){
