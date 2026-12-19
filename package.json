@@ -1,0 +1,9 @@
+{
+  "name": "3kgames-holiday-home",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node tools/serve.mjs",
+    "test": "node --test"
+  }
+}
