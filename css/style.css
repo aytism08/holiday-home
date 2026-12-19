@@ -38,6 +38,7 @@ h1,h2,p{margin:0}
 .room-task-marker::after{content:"";position:absolute;left:50%;bottom:-.34rem;translate:-50%;rotate:45deg;width:.52rem;aspect-ratio:1;border:solid #b57331;border-width:0 2px 2px 0;background:#f5bb61}
 .room-task-marker strong{flex:none;padding:.16rem .31rem;border:1px solid #ffe5a1;border-radius:.4rem;background:#79501e;color:#fff3bc;white-space:nowrap}
 .room-task-marker:focus-visible{outline-color:#fffae4;outline-offset:2px}
+.room-task-marker:disabled{animation:none;opacity:.68}
 @keyframes marker-float{50%{transform:translateY(-.24rem)}}
 .room-actions,.speech{position:relative;z-index:1}
 h2{font-family:var(--display);font-weight:700}
@@ -90,12 +91,16 @@ h2{font-family:var(--display);font-weight:700}
 #combo{position:absolute;top:13%;left:50%;translate:-50% 0;color:#fff1a7;font:bold clamp(1.35rem,6vw,3rem) var(--display);text-shadow:0 2px #142831;pointer-events:none;white-space:nowrap}
 .boosters{grid-row:3;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.4rem;width:min(100%,29rem)}
 .booster{min-height:clamp(2.7rem,6dvh,3.2rem);display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:.3rem;padding:.26rem .32rem;border:1px solid #d8efff;border-bottom:4px solid #2e6b9f;border-radius:.8rem;background:linear-gradient(#e0f6ff,#a2d6f8 52%,#78b9e9);color:#193d64;text-align:start;font-size:clamp(.65rem,2.45vw,.88rem);line-height:1.17;font-weight:850}
-#shuffle{background:linear-gradient(#f5e6ff,#d6b5f3 52%,#b889e1);border-color:#f4deff;border-bottom-color:#76479b;color:#4b2466}
+.booster:where(#shuffle){background:linear-gradient(#f5e6ff,#d6b5f3 52%,#b889e1);border-color:#f4deff;border-bottom-color:#76479b;color:#4b2466}
+.booster:where(#cross){background:linear-gradient(#ffe9d7,#ffc69f 52%,#f5a371);border-color:#fff1d6;border-bottom-color:#ad5d41;color:#6c3626}
+.booster:where(#glove){background:linear-gradient(#e9ffcb,#c9ed9d 52%,#a2d16e);border-color:#efffdc;border-bottom-color:#578849;color:#315921}
 .booster-icon{display:grid;place-items:center;width:clamp(1.25rem,5.35vw,1.9rem);aspect-ratio:1;border-radius:.45rem;background:#2a6093;color:#effbff;font-size:1.2em}
 #shuffle .booster-icon{background:#704596;color:#fbf1ff}
+#cross .booster-icon{background:#a34d39;color:#fff6df}
+#glove .booster-icon{background:#487d41;color:#f4ffe6}
 .booster-label{overflow-wrap:anywhere}
-.booster-cost{justify-self:end;padding:.17rem .22rem;border-radius:.4rem;background:#ffffffa6;white-space:nowrap;font-size:.89em;font-variant-numeric:tabular-nums}
-.booster[aria-pressed="true"]{border-color:#fff2b6;border-bottom-color:#a67739;background:linear-gradient(#fff4b3,#ffc96f);color:#523616;outline:2px solid #fff4b2;outline-offset:1px}
+.booster-count{justify-self:end;min-width:1.2em;padding:.17rem .22rem;border-radius:.4rem;background:#ffffffa6;text-align:center;font-size:.89em;font-variant-numeric:tabular-nums}
+.boosters .booster[aria-pressed="true"]{border-color:#fff2b6;border-bottom-color:#a67739;background:linear-gradient(#fff4b3,#ffc96f);color:#523616;outline:2px solid #fff4b2;outline-offset:1px}
 dialog{width:min(calc(100% - 1.15rem),29rem);max-height:calc(100dvh - 1.25rem);overflow:auto;scrollbar-width:none;position:fixed;padding:clamp(.75rem,3.5dvh,1.5rem);border:3px solid #e9b25b;border-bottom:6px solid #ad6d37;border-radius:1.28rem;background:linear-gradient(#fff9e7,#ffebc8);color:var(--ink);text-align:center;color-scheme:light}
 dialog::backdrop{background:#112c30bc}
 dialog h2{font-size:clamp(1.42rem,5.3vw,2.18rem);margin-bottom:.45rem;color:var(--emerald)}
@@ -156,6 +161,7 @@ dialog[data-kind="loss"] .modal-mark{background:linear-gradient(#a9e1fa,#508fb9)
 .task-row:is([data-task="fire"],[data-task="decor"],[data-task="fireworks"]) .task-icon{background:#ffc880}
 .task-row.current{background:#f4fadf;color:#254735;border-color:#a3c078;font-weight:790}
 .task-action{min-height:2.2rem;padding:.32rem .5rem;font-size:clamp(.7rem,2.35vw,.86rem);white-space:nowrap}
+.task-actions{display:grid;gap:.24rem}
 .task-lock{color:#765736;font-size:.79em;white-space:nowrap}
 #modal[data-kind="tasks"] .modal-actions:empty{display:none}
 .style-options{display:grid;grid-template-columns:repeat(3,1fr);gap:.4rem;margin-top:.5rem}
@@ -177,6 +183,5 @@ dialog[data-kind="loss"] .modal-mark{background:linear-gradient(#a9e1fa,#508fb9)
   .game-sidebar{grid-column:1;grid-row:1;align-self:center;display:flex;flex-direction:column;gap:.5rem;width:100%}
   .game-panel{grid-template-columns:1fr}
   .moves-card{grid-template-columns:auto auto;align-items:center;justify-content:center;gap:.55rem}
-  .boosters{grid-template-columns:1fr}
 }
 @media(prefers-reduced-motion:reduce){.task-button.inviting,.play.inviting,.room-task-marker,.friends-dialog[open] .friends-message,.friends-reaction:not([hidden]){animation:none}}

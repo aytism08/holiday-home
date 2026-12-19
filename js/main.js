@@ -1,7 +1,7 @@
 import { createPlatform } from './platform.js';
 import { createAudio } from './audio.js';
 import { preloadAssets, drawAsset, drawIce, drawOrnament } from './assets.js';
-import { generateLevel, TASKS, TEXT, ECONOMY, SNOWFLAKE } from './data.js';
+import { generateLevel, TASKS, TEXT, ECONOMY, BOOSTERS, SNOWFLAKE } from './data.js';
 import { createRoom } from './room.js';
 import { createFinale } from './finale.js';
 import { Match3, findMove, renderBoard, SIZE } from './match3.js';
@@ -15,7 +15,8 @@ const ui = Object.fromEntries([
   'friends-scene','friends-reaction','friends-reaction-text','friends-avatar','friends-next',
   'finale','finale-art','finale-title','finale-text','finale-continue',
   'speech','speech-text','avatar','speech-close','room-actions','tasks','task-badge','task-hint','play','play-level','board','combo','objectives',
-  'moves','moves-card','level-title','back','hammer','shuffle','hammer-cost','shuffle-cost','modal','modal-title','modal-content','modal-actions','modal-close',
+  'moves','moves-card','level-title','back','modal','modal-title','modal-content','modal-actions','modal-close',
+  ...Object.keys(BOOSTERS).flatMap(id=>[id,id+'-count']),
   'modal-mark','toast','progress-label','room-progress','first-match-hint','first-match-coordinates'
 ].map(id=>[id,$(id)]));
 
@@ -38,6 +39,7 @@ function restore(saved) {
     ['message','reaction'].includes(source.friendsScene)?source.friendsScene:null;
   return {
     level:integer(source.level,1,1),stars,snowflakes:integer(source.snowflakes,integer(source.coins,ECONOMY.initial)),
+    boosters:Object.fromEntries(Object.keys(BOOSTERS).map(id=>[id,integer(source.boosters?.[id],1)])),
     score:integer(source.score),lastGift:integer(source.lastGift),introSeen,prologue,firstMatchSeen:source.firstMatchSeen===true,
     friendsScene,
     finalePending:source.finalePending===true && Object.hasOwn(decor,'fireworks'),
@@ -51,7 +53,7 @@ let introIndex=0;
 const t = key => TEXT[language]?.[key] ?? TEXT.ru[key] ?? '';
 let model, screen='room', modal, speaker, animation, frame, elapsed=0, boardPx=0, boardRatio=1;
 let guidedMove=null;
-let selected=-1, cursor=-1, pressed=null, hammer=false, finished=false, doubled=false, extraUsed=false;
+let selected=-1, cursor=-1, pressed=null, activeBooster=null, finished=false, doubled=false, extraUsed=false;
 let activeFocus = !document.hidden && document.hasFocus();
 let ad=false, ready=false, raf=0, last=0, clock=0, toastTimer, generation=0, dailyRefresh=0, dirty=true;
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -89,7 +91,7 @@ function say(key){
   const line=chapter?.speech[language] ?? next?.lead[language] ?? TASKS.at(-1).speech[language];
   ui.speech.hidden=!state.introSeen;
   ui['speech-close'].hidden=!chapter || !next || Boolean(state.friendsScene);
-  ui['speech-text'].textContent=next && state.stars<next.cost?line+' '+t('storyStar'):line;
+  ui['speech-text'].textContent=line;
   const showHint=canRepair(next);
   ui['task-hint'].textContent=t(state.prologue==='tidy'?'taskHint':'roomTaskHint');
   ui['task-hint'].hidden=!showHint;
@@ -175,12 +177,10 @@ function toast(text) {
   ui.toast.textContent=text;ui.toast.hidden=false;
   toastTimer=setTimeout(()=>{ui.toast.hidden=true;},2100);
 }
-function spent(amount){
-  if(state.snowflakes<amount){toast(t('insufficient'));return false;}
-  state.snowflakes-=amount;save();header();return true;
-}
 function dailyRemaining(){return Math.max(0,ECONOMY.day-(Date.now()-state.lastGift));}
 function progressText(key,completed){return t(key)+' '+number(completed)+' / '+TASKS.length;}
+function repairPrice(task){return t('buy').replace('{cost}',number(task.cost));}
+function snowflakePrice(key,price){return t(key).replace('{price}',SNOWFLAKE+' '+number(price));}
 function header() {
   const completed=Object.keys(state.decor).length;
   const canDecorate=canRepair(TASKS[completed]);
@@ -213,16 +213,13 @@ function translate(){
     if(id!=='board') ui[id].title=t(key);
   }
   ui.language.setAttribute('aria-label',language==='ru'?'English':'Русский');
-  for(const key of ['hammer','shuffle']){
-    ui[key+'-cost'].textContent=SNOWFLAKE+' '+number(ECONOMY[key]);
-    ui[key].setAttribute('aria-label',t(key)+' · '+t('snowflakes')+' '+number(ECONOMY[key]));
-  }
   say(speaker);header();paintRoom();
 }
 function paintRoom(changedId){
   const task=currentTask();
   const names=Object.fromEntries(TASKS.map(item=>[item.id,item.label[language]]));
-  const marker=canRepair(task)?{id:task.id,label:names[task.id],price:'★ '+number(task.cost)}:null;
+  const marker=task && state.introSeen && !state.friendsScene?
+    {id:task.id,label:names[task.id],price:'★ '+number(task.cost),affordable:canRepair(task)}:null;
   room.update(state.decor,names,marker,changedId);
 }
 function gameplayAllowed(){return ready && activeFocus && !ad && screen==='game' && !finished && !modal;}
@@ -316,7 +313,7 @@ function enterLevel(){
   model.level=state.level;
   const targetColor=Number(Object.keys(model.colors)[0]);
   setGuidedMove(model.level===1 && !state.firstMatchSeen?findMove(model.board,targetColor):null);
-  selected=cursor=-1;pressed=null;hammer=false;finished=false;doubled=false;extraUsed=false;
+  selected=cursor=-1;pressed=null;activeBooster=null;finished=false;doubled=false;extraUsed=false;
   animation=frame=null; ui.combo.textContent='';
   close(); setScreen('game'); gameHud();dirty=true;
 }
@@ -357,9 +354,13 @@ function gameHud(){
     item.append(iconFor(draw),count);
     return item;
   }));
-  ui.hammer.setAttribute('aria-pressed',String(hammer));
-  ui.hammer.disabled=Boolean(animation||guidedMove)||finished;
-  ui.shuffle.disabled=Boolean(animation||guidedMove)||finished;
+  for(const id of Object.keys(BOOSTERS)){
+    const count=number(state.boosters[id]);
+    ui[id+'-count'].textContent=count;
+    ui[id].setAttribute('aria-label',t(id)+' · '+t('boosterCount')+': '+count);
+    ui[id].setAttribute('aria-pressed',String(activeBooster===id));
+    ui[id].disabled=Boolean(animation||guidedMove)||finished;
+  }
 }
 function playAnimation(sequence){
   animation=sequence;selected=-1;
@@ -375,6 +376,7 @@ function nextAnimation(){
   frame=next.value;
   if(reduced) frame.duration=1;
   if(frame.type==='swap') audio.playSwap();
+  if(frame.type==='chip') audio.playChime();
   if(frame.type==='clear'){
     if(guidedMove && !state.firstMatchSeen){
       state.firstMatchSeen=true;
@@ -401,16 +403,24 @@ function checkOutcome(){
   }
 }
 function canPlay(){return gameplayAllowed() && !animation && !!model;}
+function useBooster(id,sequence){
+  if(state.boosters[id]<=0) return;
+  state.boosters[id]--;
+  activeBooster=null;
+  save();
+  playAnimation(sequence);
+}
 function swapTiles(from,to){
   if(guidedMove && (!guidedMove.includes(from) || !guidedMove.includes(to))) return;
-  playAnimation(model.move(from,to));
+  if(activeBooster==='glove'){
+    if(model.canSwap(from,to,true)) useBooster('glove',model.move(from,to,{free:true}));
+  }else playAnimation(model.move(from,to));
 }
 function hit(index){
   if(!canPlay() || index<0 || (guidedMove && !guidedMove.includes(index))) return;
-  if(hammer){
-    if(model.board[index]?.drop && !model.ice[index]) return;
-    if(!spent(ECONOMY.hammer)) return;
-    hammer=false;playAnimation(model.hammer(index));return;
+  if(activeBooster==='hammer' || activeBooster==='cross'){
+    if(activeBooster==='cross' || model.canHammer(index)) useBooster(activeBooster,model[activeBooster](index));
+    return;
   }
   if(selected===index){selected=-1;}
   else if(selected>=0 && Math.abs(index%SIZE-selected%SIZE)+Math.abs(Math.floor(index/SIZE)-Math.floor(selected/SIZE))===1){
@@ -435,7 +445,7 @@ ui.board.addEventListener('pointerup',event=>{
   const {index,x,y}=pressed;pressed=null;
   if(!canPlay() || index<0) return;
   const dx=event.clientX-x,dy=event.clientY-y;
-  if(!hammer && Math.max(Math.abs(dx),Math.abs(dy))>ui.board.clientWidth/SIZE*.29){
+  if(activeBooster!=='hammer' && activeBooster!=='cross' && Math.max(Math.abs(dx),Math.abs(dy))>ui.board.clientWidth/SIZE*.29){
     const horizontal=Math.abs(dx)>Math.abs(dy);
     const nextX=index%SIZE+(horizontal?Math.sign(dx):0);
     const nextY=Math.floor(index/SIZE)+(horizontal?0:Math.sign(dy));
@@ -457,16 +467,20 @@ ui.board.addEventListener('keydown',event=>{
   dirty=true;
 });
 ui.board.addEventListener('blur',()=>{cursor=-1;dirty=true;});
-ui.hammer.addEventListener('click',()=>{
+for(const id of Object.keys(BOOSTERS)) ui[id].addEventListener('click',()=>{
   if(!canPlay() || guidedMove) return;
-  if(!hammer && state.snowflakes<ECONOMY.hammer){toast(t('insufficient'));return;}
-  hammer=!hammer;selected=-1;gameHud();dirty=true;
-  if(hammer) toast(t('pickCell'));
-});
-ui.shuffle.addEventListener('click',()=>{
-  if(!canPlay() || guidedMove || !spent(ECONOMY.shuffle)) return;
-  hammer=false;
-  playAnimation((function*(){model.reshuffle();yield {type:'shuffle',duration:260};})());
+  activeBooster=activeBooster===id?null:id;
+  selected=-1;dirty=true;
+  if(!state.boosters[id]){
+    activeBooster=null;
+    gameHud();
+    open({kind:'booster',id});
+  }else if(id==='shuffle'){
+    useBooster(id,(function*(){model.reshuffle();yield {type:'shuffle',duration:260};})());
+  }else{
+    gameHud();
+    if(activeBooster) toast(t(({hammer:'pickHammer',cross:'pickCross',glove:'pickGlove'})[id]));
+  }
 });
 
 function open(view){
@@ -592,13 +606,22 @@ function renderPlanner(){
       const action=document.createElement('button');
       const canBuy=canRepair(task);
       action.type='button';
-      action.className=canBuy?'primary task-action':'blue task-action';
-      action.textContent=t(canBuy?'buy':'earn');
-      action.addEventListener('click',()=>{
-        if(!canBuy) enterLevel();
-        else openRepair(task);
-      });
-      item.append(action);
+      action.className='primary task-action';
+      action.textContent=repairPrice(task);
+      action.disabled=!canBuy;
+      action.addEventListener('click',()=>openRepair(task));
+      const actions=document.createElement('div');
+      actions.className='task-actions';
+      actions.append(action);
+      if(!canBuy){
+        const earn=document.createElement('button');
+        earn.type='button';
+        earn.className='blue task-action';
+        earn.textContent=t('earn');
+        earn.addEventListener('click',enterLevel);
+        actions.append(earn);
+      }
+      item.append(actions);
     }
     list.append(item);
   });
@@ -623,6 +646,22 @@ async function advert(action,rewarded=true){
   }
 }
 
+function acquireBooster(id,price){
+  if(state.boosters[id] || state.snowflakes<price) return;
+  state.snowflakes-=price;
+  state.boosters[id]=1;
+  save();header();gameHud();audio.playReward();close();
+}
+
+function grantExtraMoves(price=0){
+  if(extraUsed || state.snowflakes<price) return;
+  if(price){
+    state.snowflakes-=price;
+    save();header();
+  }
+  extraUsed=true;model.moves+=5;finished=false;close();gameHud();audio.playReward();
+}
+
 function renderModal(){
   const view=modal;
   if(!view) return;
@@ -631,8 +670,8 @@ function renderModal(){
   ui['modal-content'].replaceChildren();
   ui['modal-actions'].replaceChildren();
   ui['modal-close'].disabled=ad;
-  ui['modal-mark'].textContent=({tasks:'▤',style:'✎',win:'★',loss:'❄',daily:'🎁',ranking:'🏆',exit:'⌂'})[kind];
-  ui['modal-title'].textContent=t(({tasks:'tasks',style:'choose',win:'won',loss:'lost',daily:'daily',ranking:'ranking',exit:'exit'})[kind]);
+  ui['modal-mark'].textContent=({tasks:'▤',style:'✎',win:'★',loss:'❄',daily:'🎁',ranking:'🏆',exit:'⌂',booster:'✦'})[kind];
+  ui['modal-title'].textContent=t(kind==='booster'?view.id:({tasks:'tasks',style:'choose',win:'won',loss:'lost',daily:'daily',ranking:'ranking',exit:'exit'})[kind]);
   if(ad){modalText(t('ad')+'…');return;}
 
   if(kind==='tasks') renderPlanner();
@@ -652,7 +691,14 @@ function renderModal(){
       options.append(option);
     });
     ui['modal-content'].append(options);
-    if(!view.purchased) button(t('buy'),()=>purchase(view.task,view.choice),{primary:true});
+    if(!view.purchased) button(repairPrice(view.task),()=>purchase(view.task,view.choice),{primary:true,disabled:!canRepair(view.task)});
+  }
+  if(kind==='booster'){
+    const price=BOOSTERS[view.id];
+    modalText(t(state.snowflakes<price?'insufficient':'boosterEmpty'));
+    button(snowflakePrice('boosterBuy',price),
+      ()=>acquireBooster(view.id,price),{primary:true,disabled:state.snowflakes<price});
+    button(t('boosterAd'),()=>void advert(()=>acquireBooster(view.id,0)));
   }
   if(kind==='daily'){
     const left=dailyRemaining();
@@ -678,20 +724,19 @@ function renderModal(){
     ui['modal-content'].append(list);
   }
   if(kind==='win'){
-    showReward(ECONOMY.win*(doubled?2:1),1);
+    showReward(ECONOMY.win*(doubled?2:1),doubled?2:1);
     button(t('back'),()=>void advert(leaveLevel,false),{primary:true});
     button(t(doubled?'doubled':'double'),()=>void advert(()=>{
       if(doubled) return;
-      doubled=true;state.snowflakes+=ECONOMY.win;save();header();audio.playReward();
+      doubled=true;state.stars++;state.snowflakes+=ECONOMY.win;save();header();audio.playReward();
     }),{disabled:doubled});
   }
   if(kind==='loss'){
     button(t('retry'),()=>void advert(enterLevel,false),{primary:true});
     button(t('back'),leaveLevel);
-    button(t('extra'),()=>void advert(()=>{
-      if(extraUsed) return;
-      extraUsed=true;model.moves+=5;finished=false;close();gameHud();audio.playReward();
-    }),{disabled:extraUsed});
+    button(snowflakePrice('extraBuy',ECONOMY.extraMoves),()=>grantExtraMoves(ECONOMY.extraMoves),
+      {disabled:extraUsed||state.snowflakes<ECONOMY.extraMoves});
+    button(t('extra'),()=>void advert(grantExtraMoves),{disabled:extraUsed});
   }
   if(kind==='exit'){
     modalText(t('exitBody'));

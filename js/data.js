@@ -70,44 +70,44 @@ const taskIcons = {
 };
 
 const localized = ([ru,en]) => ({ru,en});
-export const TASKS = stages.map(([id,label,speech,lead,styles]) => ({
-  id, cost: 1, label: localized(label), speech: localized(speech), lead: localized(lead),
+export const TASKS = stages.map(([id,label,speech,lead,styles],index) => ({
+  id, cost: 1+Math.floor(index/5), label: localized(label), speech: localized(speech), lead: localized(lead),
   icon: taskIcons[id],
   styles: styles ? localized(styles) : undefined
 }));
 
 // A cell number is row * 8 + column. The last row accepts ornaments.
 const campaign = [
-  { moves: 20, colors: { 1: 9 } },
-  { moves: 21, colors: { 2: 10, 3: 8 } },
-  { moves: 22, colors: { 4: 11, 6: 10 } },
-  { moves: 21, colors: { 1: 13, 5: 10 } },
-  { moves: 22, colors: { 2: 11, 3: 11, 6: 8 } },
-  { moves: 23, ice: [26,27,28,34,35,36] },
-  { moves: 23, ice: [18,21,26,29,34,37,42,45], colors: { 2: 9 } },
-  { moves: 24, ice: [19,20,27,28,35,36,43,44], layers: 2 },
-  { moves: 24, ice: [17,22,25,30,33,38,41,46], layers: 2, colors: { 3: 12 } },
-  { moves: 25, ice: [18,19,20,21,26,29,34,37,42,43,44,45], layers: 2 },
-  { moves: 24, drops: [2] },
-  { moves: 25, drops: [1,6] },
-  { moves: 25, drops: [2,5], colors: { 6: 12 } },
-  { moves: 26, drops: [1,3,5] },
-  { moves: 26, drops: [0,4,7], colors: { 1: 14 } },
-  { moves: 26, drops: [2,5], ice: [26,27,28,29,34,35,36,37] },
-  { moves: 27, drops: [1,6], ice: [17,22,25,30,33,38,41,46], layers: 2 },
-  { moves: 26, ice: [18,19,20,21,26,29,34,37,42,43,44,45], colors: { 3: 15, 4: 10 } },
-  { moves: 27, drops: [2,4,6], colors: { 2: 13, 5: 11 } },
-  { moves: 28, drops: [1,5], ice: [25,26,27,28,29,30,33,34,35,36,37,38], layers: 2, colors: { 6: 12 } },
-  { moves: 27, colors: { 1: 18, 3: 15, 4: 12 } },
-  { moves: 28, ice: [10,13,18,21,26,29,34,37,42,45,50,53], layers: 2, colors: { 2: 14, 6: 12 } },
-  { moves: 28, drops: [0,3,7], ice: [18,19,20,21,34,35,36,37], layers: 2 },
-  { moves: 29, drops: [1,4,6], colors: { 3: 15, 5: 14 } },
-  { moves: 29, ice: [18,19,20,21,26,27,28,29,34,35,36,37,42,43,44,45], layers: 2, colors: { 6: 15 } },
-  { moves: 30, drops: [1,4,6], ice: [17,22,25,30,33,38,41,46], layers: 2, colors: { 2: 15 } },
-  { moves: 30, drops: [0,2,5,7], colors: { 1: 16, 4: 14 } },
-  { moves: 31, ice: [9,14,18,21,27,28,35,36,42,45,49,54], layers: 2, colors: { 2: 15, 3: 14, 6: 12 } },
-  { moves: 31, drops: [1,3,5,7], ice: [19,20,26,29,34,37,43,44], layers: 2 },
-  { moves: 32, drops: [1,4,6], ice: [17,18,21,22,25,30,33,38,41,42,45,46], layers: 2, colors: { 1: 18, 6: 15 } }
+  { moves: 26, colors: { 1: 9 } },
+  { moves: 26, colors: { 2: 9, 3: 8 } },
+  { moves: 25, colors: { 4: 10, 6: 9 } },
+  { moves: 24, colors: { 1: 12, 5: 10 } },
+  { moves: 22, ice: [26,27,28,34,35,36] },
+  { moves: 22, ice: [19,20,27,28,35,36], colors: { 3: 9 } },
+  { moves: 21, ice: [19,20,27,28,35,36], layers: 2, colors: { 2: 9 } },
+  { moves: 21, ice: [18,19,20,26,27,28,35,36], layers: 2 },
+  { moves: 21, drops: [3], ice: [26,27,28,35,36] },
+  { moves: 21, ice: [20,21,27,28,29,35,36,37], layers: 2, colors: { 4: 10 } },
+  { moves: 21, drops: [2,5], ice: [26,27,28,36,37] },
+  { moves: 21, drops: [3], dropRow:1, ice: [19,20,26,27,28,35,36], layers: 2, colors: { 6: 11 } },
+  { moves: 20, ice: [18,19,20,21,26,27,28,29,34,35,36,37], layers: 2, colors: { 1: 11 } },
+  { moves: 20, drops: [2,5], dropRow:1, ice: [19,20,26,27,28,35,36,37,43,44], layers: 2 },
+  { moves: 20, drops: [3,4], dropRow:1, ice: [26,27,28,29,34,35,36,37,43,44], layers: 2, colors: { 3: 10 } },
+  { moves: 20, ice: [18,19,20,21,26,27,28,29,34,35,36,37,43,44], layers: 2, colors: { 4: 12, 6: 9 } },
+  { moves: 21, drops: [2,4,5], dropRow:1, ice: [18,19,20,26,27,28,35,36,37,43,44], layers: 2 },
+  { moves: 21, drops: [2,5], dropRow:1, ice: [19,20,26,27,28,29,34,35,36,37,43,44], layers: 2, colors: { 2: 12 } },
+  { moves: 19, ice: [19,20,21,26,27,28,29,34,35,36,37,42,43,44], layers: 2, colors: { 5: 12, 6: 11 } },
+  { moves: 20, drops: [2,3,5], dropRow:1, ice: [18,19,20,26,27,28,29,35,36,37,43,44], layers: 2, colors: { 6: 11 } },
+  { moves: 19, ice: [18,19,20,21,26,27,28,29,34,35,36,37,42,43,44,45], layers: 2, colors: { 1: 13, 3: 12 } },
+  { moves: 21, drops: [2,4,5], dropRow:1, ice: [18,19,20,21,26,27,28,29,35,36,37,43,44], layers: 2 },
+  { moves: 19, drops: [2,5], dropRow:1, ice: [19,20,26,27,28,29,34,35,36,37,42,43,44,45], layers: 2, colors: { 6: 13 } },
+  { moves: 20, drops: [2,3,5], dropRow:2, ice: [26,27,28,29,34,35,36,37,43,44], layers: 2 },
+  { moves: 19, ice: [18,19,20,21,26,27,28,29,34,35,36,37,42,43,44,45], layers: 2, colors: { 2: 13, 4: 12, 6: 10 } },
+  { moves: 20, drops: [2,4,5], dropRow:1, ice: [18,19,20,21,26,27,28,29,34,35,36,37,43,44], layers: 2, colors: { 2: 12 } },
+  { moves: 20, drops: [2,3,5], dropRow:1, ice: [18,19,20,21,26,27,28,29,34,35,36,37,42,43,44,45], layers: 2 },
+  { moves: 21, drops: [3,4], dropRow:1, ice: [19,20,26,27,28,29,34,35,36,37,42,43,44,45], layers: 2, colors: { 3: 13, 6: 11 } },
+  { moves: 22, drops: [2,3,4,5], dropRow:2, ice: [17,22,26,27,28,29,34,35,36,37,42,43,44,45], layers: 2, colors: { 5: 12 } },
+  { moves: 21, drops: [2,4,5], dropRow:1, ice: [18,19,20,21,26,27,28,29,34,35,36,37,42,43,44,45], layers: 2, colors: { 1: 14, 6: 12 } }
 ];
 
 export function generateLevel(levelNumber) {
@@ -116,19 +116,22 @@ export function generateLevel(levelNumber) {
   const phase = (number - 31) % 6;
   const band = Math.min(5, Math.floor((number - 31) / 6));
   const color = (number % 6) + 1;
-  const localIndex = number % 32;
-  const ice = phase === 1 || phase >= 3
-    ? Array.from({ length: 8 + band + (phase === 5 ? 3 : 0) }, (_, i) => 16 + (i * 11 + localIndex) % 32)
-    : [];
-  const drops = phase >= 2 ? Array.from({ length: phase < 4 ? 2 : 3 }, (_, i) => (localIndex + i * 3) % 8) : [];
+  const field = [27,28,35,36,26,29,34,37,19,20,43,44,18,21,42,45,25,30];
+  const ice = field.slice(0,12+band+(phase>=4?1:0)).map(cell=>{
+    const column=cell%8;
+    return (Math.floor(cell/8)+1)*8+(phase%2?7-column:column);
+  });
+  const dropColumns = [[2,4],[3,5],[2,3,5],[2,4,5],[2,3,4],[3,4,5]];
+  const drops = dropColumns[phase];
   return {
-    moves: 24 + band + (ice.length ? 3 : 0) + drops.length,
-    colors: phase === 2 ? {} : { [color]: 13 + band, [(color + 2) % 6 + 1]: 10 + band },
-    ice, layers: phase >= 3 ? 2 : 1, drops
+    moves: 21 + (drops.length-2) + (band>=3?1:0),
+    colors: { [color]: 12 + band, [(color + 2) % 6 + 1]: 9 + band },
+    ice, layers: 2, drops, dropRow:2
   };
 }
 
-export const ECONOMY = { daily: 75, win: 40, hammer: 50, shuffle: 35, initial: 120, day: 86_400_000 };
+export const ECONOMY = { daily: 75, win: 40, extraMoves: 100, initial: 120, day: 86_400_000 };
+export const BOOSTERS = { hammer:80, cross:80, glove:80, shuffle:80 };
 export const SNOWFLAKE = '❄️';
 
 export const TEXT = {
@@ -148,16 +151,21 @@ export const TEXT = {
     finaleGreeting:'С Новым годом!',
     taskHint:'Откройте «Задачи» и нажмите «Украсить ★ 1».',
     roomTaskHint:'Выберите дело в «Задачах» или нажмите золотой маркер.',
-    storyStar:'Для следующего дела понадобится ещё одна звезда!', storyContinue:'К следующему делу',
+    storyContinue:'К следующему делу',
     progress:'Новогодний уют:', decorated:'Украшено:', locked:'Закрыто', upgradeAvailable:'Есть улучшение', earn:'Добыть ★', welcomeStar:'Подарок от Саши  ★ +1',
     stars:'Звёзды', snowflakes:'Снежинки', tasks:'Задачи', level:'Уровень', ranking:'Рейтинг', daily:'Подарок дня', sound:'Звук',
-    goals:'Цели', goalDone:'Выполнено', moves:'Ходы', hammer:'Ледяной молоток', shuffle:'Перемешать', close:'Закрыть', back:'В гостиную',
+    goals:'Цели', goalDone:'Выполнено', moves:'Ходы', hammer:'Ледяной молоток', shuffle:'Снежный вихрь', close:'Закрыть', back:'В гостиную',
     firstMatchHint:'Поменяйте местами выделенные фишки. Собирайте по три или больше фишек нужного цвета в ряд, чтобы выполнить цели.',
     firstMatchSwap:'Первый обмен: ({from}) и ({to}). Сначала указан ряд, затем столбец.',
-    buy:'Украсить ★ 1', choose:'Выбери стиль', complete:'Дом готов к Новому году!',
-    won:'Уровень пройден!', lost:'Ходы закончились', retry:'Заново', double:'Удвоить награду ×2', doubled:'Награда удвоена',
-    extra:'+5 ходов', ad:'Реклама', adMissing:'Реклама сейчас недоступна.', insufficient:'Не хватает снежинок.',
-    pickCell:'Выбери фишку для молотка.', reshuffled:'Фишки перемешаны', reward:'Забрать', gifted:'Снежинки получены!',
+    buy:'Украсить ★ {cost}', choose:'Выбери стиль', complete:'Дом готов к Новому году!',
+    won:'Уровень пройден!', lost:'Ходы закончились', retry:'Заново', double:'Удвоить ★ и ❄️', doubled:'Награда удвоена',
+    extra:'+5 ходов за рекламу', extraBuy:'+5 ходов за {price}', ad:'Реклама', adMissing:'Реклама сейчас недоступна.', insufficient:'Не хватает снежинок.',
+    cross:'Праздничный крест', glove:'Волшебная перчатка', boosterCount:'В запасе', boosterEmpty:'Помощник закончился.',
+    boosterBuy:'Купить за {price}', boosterAd:'+1 за рекламу',
+    pickHammer:'Выберите клетку, чтобы разбить фишку или снять слой льда.',
+    pickCross:'Выберите клетку на пересечении строки и столбца.',
+    pickGlove:'Выберите две соседние фишки или сделайте свайп.',
+    reshuffled:'Фишки перемешаны', reward:'Забрать', gifted:'Снежинки получены!',
     dailyWait:'Следующий подарок через', hr:'ч', min:'м', you:'Ты', player:'Игрок', emptyRanking:'Пройди уровень, чтобы попасть в рейтинг.',
     exit:'Вернуться в гостиную?', exitBody:'Текущий уровень начнётся заново.', keep:'Продолжить', board:'Поле 8 на 8. Используй стрелки и Enter.',
     ice:'Лёд', drop:'Золотые игрушки', gems:['Ёлочный шар','Снежинка','Мандарин','Пряник','Леденец','Подарок']
@@ -178,16 +186,21 @@ export const TEXT = {
     finaleGreeting:'Happy New Year!',
     taskHint:'Open Tasks and choose “Decorate ★ 1.”',
     roomTaskHint:'Pick a task in the planner or tap the gold marker.',
-    storyStar:'We’ll need one more star for the next job!', storyContinue:'Back to the next task',
+    storyContinue:'Back to the next task',
     progress:'Holiday Home:', decorated:'Decorated:', locked:'Locked', upgradeAvailable:'Upgrade ready', earn:'Earn ★', welcomeStar:'A gift from Sasha  ★ +1',
     stars:'Stars', snowflakes:'Snowflakes', tasks:'Tasks', level:'Level', ranking:'Leaderboard', daily:'Daily gift', sound:'Sound',
-    goals:'Goals', goalDone:'Complete', moves:'Moves', hammer:'Ice hammer', shuffle:'Shuffle', close:'Close', back:'Living room',
+    goals:'Goals', goalDone:'Complete', moves:'Moves', hammer:'Ice hammer', shuffle:'Snow whirlwind', close:'Close', back:'Living room',
     firstMatchHint:'Swap the highlighted tiles. Match three or more tiles of a target color in a row to complete your goals.',
     firstMatchSwap:'First swap: ({from}) and ({to}). The row comes first, then the column.',
-    buy:'Decorate ★ 1', choose:'Choose a style', complete:'The house is ready for New Year!',
-    won:'Level complete!', lost:'Out of moves', retry:'Try again', double:'Double reward ×2', doubled:'Reward doubled',
-    extra:'+5 moves', ad:'Ad', adMissing:'An ad is unavailable right now.', insufficient:'You need more snowflakes.',
-    pickCell:'Choose a tile for the hammer.', reshuffled:'Tiles shuffled', reward:'Claim', gifted:'Snowflakes collected!',
+    buy:'Decorate ★ {cost}', choose:'Choose a style', complete:'The house is ready for New Year!',
+    won:'Level complete!', lost:'Out of moves', retry:'Try again', double:'Double ★ and ❄️', doubled:'Rewards doubled',
+    extra:'+5 moves for an ad', extraBuy:'+5 moves for {price}', ad:'Ad', adMissing:'An ad is unavailable right now.', insufficient:'You need more snowflakes.',
+    cross:'Festive cross', glove:'Magic glove', boosterCount:'In stock', boosterEmpty:'You’re out of this booster.',
+    boosterBuy:'Buy for {price}', boosterAd:'+1 for an ad',
+    pickHammer:'Choose a tile to break it or remove a layer of ice.',
+    pickCross:'Choose the tile where the row and column meet.',
+    pickGlove:'Choose two neighboring tiles or swipe to swap them.',
+    reshuffled:'Tiles shuffled', reward:'Claim', gifted:'Snowflakes collected!',
     dailyWait:'Next gift in', hr:'h', min:'m', you:'You', player:'Player', emptyRanking:'Beat a level to join the leaderboard.',
     exit:'Return to the living room?', exitBody:'This attempt will reset.', keep:'Keep playing', board:'8 by 8 board. Use arrow keys and Enter.',
     ice:'Ice', drop:'Golden ornaments', gems:['Bauble','Snowflake','Mandarin','Gingerbread','Candy cane','Present']

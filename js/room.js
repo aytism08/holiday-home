@@ -49,12 +49,13 @@ export function createRoom({ art, effects, hotspots, hud, speech, footer, onStyl
   function taskMarker(){
     markerAnchor=null;
     if(!availableTask) return;
-    const {id,label,price}=availableTask;
+    const {id,label,price,affordable}=availableTask;
     const [x,y]=taskAnchors[id];
     const button=document.createElement('button');
     const text=document.createElement('span');
     const cost=document.createElement('strong');
     button.type='button';
+    button.disabled=!affordable;
     button.className='room-task-marker';
     button.dataset.task=id;
     text.textContent=label;

@@ -71,7 +71,7 @@ export class Match3 {
     this.drops=level.drops?.length || 0;
     this.score=0;
     this.board=Array(CELLS).fill(null);
-    (level.drops || []).forEach(index=>{ this.board[index]={drop:true}; });
+    (level.drops || []).forEach(index=>{ this.board[(level.dropRow || 0)*SIZE+index]={drop:true}; });
     this.fillStable();
   }
 
@@ -121,31 +121,57 @@ export class Match3 {
     this.fillStable();
   }
 
-  *move(a,b) {
-    if (!adjacent(a,b) || this.won || this.moves<=0 || this.board[a]?.drop || this.board[b]?.drop) return;
+  canSwap(a,b,free=false) {
+    return adjacent(a,b) && !this.won && this.moves>0 && Boolean(this.board[a] && this.board[b]) &&
+      (free || (!this.board[a].drop && !this.board[b].drop));
+  }
+
+  *move(a,b,{free=false}={}) {
+    if (!this.canSwap(a,b,free)) return;
     swap(this.board,a,b);
     yield {type:'swap',delta:new Map([[a,b-a],[b,a-b]]),duration:145};
     const direct=new Map();
     if(this.board[a].special) direct.set(a,this.board[b].color);
     if(this.board[b].special) direct.set(b,this.board[a].color);
-    const groups=findMatches(this.board);
-    if(!groups.length && !direct.size) {
+    let groups=findMatches(this.board);
+    if(!free && !groups.length && !direct.size) {
       swap(this.board,a,b);
       yield {type:'swap',delta:new Map([[a,b-a],[b,a-b]]),duration:130};
       return;
     }
-    this.moves--;
+    if(!free) this.moves--;
+    else if(!groups.length && !direct.size){
+      yield* this.collectOrnaments(1);
+      groups=findMatches(this.board);
+    }
     yield* this.resolve(groups,direct,[b,a]);
   }
 
+  canHammer(index) {
+    return valid(index) && this.moves>0 && !this.won && Boolean(this.ice[index] || (this.board[index] && !this.board[index].drop));
+  }
+
   *hammer(index) {
-    if(!valid(index) || this.moves<=0 || this.won) return;
-    if(this.board[index]?.drop){
-      if(this.ice[index]) this.ice[index]--;
-      yield {type:'clear',cells:new Set([index]),combo:1,duration:190};
+    if(!this.canHammer(index)) return;
+    if(this.ice[index]){
+      this.ice[index]--;this.score+=12;
+      yield {type:'chip',cells:new Set([index]),duration:190};
+      const drops=this.drops;
+      yield* this.collectOrnaments(1);
+      if(this.drops<drops) yield* this.resolve(findMatches(this.board),new Map(),[]);
       return;
     }
     yield* this.resolve([],new Map([[index,0]]),[]);
+  }
+
+  *cross(index) {
+    if(!valid(index) || this.moves<=0 || this.won) return;
+    const direct=new Map();
+    for(let step=0;step<SIZE;step++){
+      direct.set(row(index)*SIZE+step,0);
+      direct.set(step*SIZE+col(index),0);
+    }
+    yield* this.resolve([],direct,[]);
   }
 
   *resolve(groups,direct,preference) {
@@ -162,7 +188,7 @@ export class Match3 {
         const anchor=order.find(index=>cells.has(index)&&!this.board[index].special);
         if(anchor!==undefined) created.set(anchor,{color:special==='ball'?0:this.board[anchor].color,special});
       }
-      let exploded=false;
+      let exploded=direct.size>1;
       for(const index of cleared){
         const tile=this.board[index];
         if(!tile?.special) continue;
@@ -187,16 +213,9 @@ export class Match3 {
         this.board[index]=created.get(index) || null;
       }
 
-      let delta=this.gravity();
+      const delta=this.gravity();
       yield {type:'fall',delta,duration: Math.min(330,175+25*Math.max(0,...delta.values())/SIZE)};
-      while(this.board.slice(-SIZE).some(tile=>tile?.drop)){
-        for(let i=CELLS-SIZE;i<CELLS;i++){
-          if(!this.board[i]?.drop) continue;
-          this.board[i]=null;this.drops--;this.score+=95*combo;
-        }
-        delta=this.gravity();
-        yield {type:'fall',delta,duration:225,collected:true};
-      }
+      yield* this.collectOrnaments(combo);
       groups=findMatches(this.board);
       direct=new Map();
       preference=[];
@@ -212,6 +231,16 @@ export class Match3 {
     }
   }
 
+  *collectOrnaments(combo) {
+    while(this.board.slice(-SIZE).some((tile,index)=>tile?.drop && this.ice[CELLS-SIZE+index]<2)){
+      for(let i=CELLS-SIZE;i<CELLS;i++){
+        if(!this.board[i]?.drop || this.ice[i]>=2) continue;
+        this.board[i]=null;this.drops--;this.score+=95*combo;
+      }
+      yield {type:'fall',delta:this.gravity(),duration:225,collected:true};
+    }
+  }
+
   gravity() {
     const delta=new Map();
     for(let x=0;x<SIZE;x++){
@@ -219,6 +248,19 @@ export class Match3 {
       for(let y=SIZE-1;y>=0;y--){
         const from=y*SIZE+x, tile=this.board[from];
         if(!tile) continue;
+        if(tile.drop){
+          // Thick ice holds ornaments above it. Refill gaps below the stopped ornament.
+          let landing=y;
+          if(this.ice[from]<2){
+            while(landing<target && this.ice[(landing+1)*SIZE+x]<2) landing++;
+          }
+          while(target>landing){
+            const gap=target*SIZE+x;
+            this.board[gap]=this.tile();
+            delta.set(gap,(landing-target)*SIZE);
+            target--;
+          }
+        }
         const to=target*SIZE+x;
         this.board[to]=tile;
         if(to!==from) delta.set(to,from-to);
@@ -276,13 +318,14 @@ export function renderBoard(ctx, size, model, {selected=-1, cursor=-1, frame, fr
     const delta=frame?.delta?.get(i)||0;
     const x=(col(i)+(frame?.type==='swap' && Math.abs(delta)===1?delta*(1-easing):0))*step;
     const y=(row(i)+(Math.abs(delta)>=SIZE?delta/SIZE*(1-easing):0))*step;
-    const pop=frame?.type==='clear' && frame.cells.has(i);
+    const hit=(frame?.type==='clear' || frame?.type==='chip') && frame.cells.has(i);
+    const pop=hit && frame.type==='clear' && !tile.drop;
     const edge=step*(pop ? .04+fraction*.28 : .04);
     ctx.globalAlpha=pop ? 1-fraction*.95 : frame?.type==='shuffle' ? .45+fraction*.55 : 1;
     tileArtwork(ctx,tile,x+edge,y+edge,step-edge*2);
-    if(pop){
+    if(hit){
       ctx.globalAlpha=1-fraction;
-      ctx.fillStyle=colors[tile.color||0];
+      ctx.fillStyle=frame.type==='chip'?'#b8edff':colors[tile.color||0];
       for(let j=0;j<6;j++){
         const angle=j*Math.PI/3+i, distance=step*(.15+fraction*.45);
         const dot=step*(.07-fraction*.04);
