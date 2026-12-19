@@ -52,16 +52,30 @@
       <aside class="game-sidebar">
         <div class="game-panel">
           <div class="game-heading"><button class="icon" id="back">‹</button><h2 id="level-title"></h2></div>
-          <div class="goals-card"><strong data-text="goals"></strong><div id="objectives"></div></div>
-          <div class="moves-card"><span data-text="moves"></span><b id="moves"></b></div>
+          <div class="goals-card">
+            <strong id="goals-label" data-text="goals"></strong>
+            <div id="objectives" role="group" aria-labelledby="goals-label"></div>
+          </div>
+          <div class="moves-card" id="moves-card">
+            <span data-text="moves"></span>
+            <b id="moves" aria-live="polite" aria-atomic="true"></b>
+          </div>
         </div>
         <div class="boosters">
-          <button id="hammer" class="booster"><span aria-hidden="true">⚒</span><span data-text="hammer"></span><b id="hammer-cost"></b></button>
-          <button id="shuffle" class="booster"><span aria-hidden="true">⤨</span><span data-text="shuffle"></span><b id="shuffle-cost"></b></button>
+          <button id="hammer" class="booster">
+            <span class="booster-icon" aria-hidden="true">⚒</span>
+            <span class="booster-label" data-text="hammer"></span>
+            <b class="booster-cost" id="hammer-cost"></b>
+          </button>
+          <button id="shuffle" class="booster">
+            <span class="booster-icon" aria-hidden="true">⤨</span>
+            <span class="booster-label" data-text="shuffle"></span>
+            <b class="booster-cost" id="shuffle-cost"></b>
+          </button>
         </div>
       </aside>
       <div class="board-wrap">
-        <canvas id="board" tabindex="0"></canvas>
+        <div class="board-frame"><canvas id="board" tabindex="0"></canvas></div>
         <div id="combo" aria-live="polite"></div>
       </div>
     </section>

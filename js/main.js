@@ -11,7 +11,7 @@ const $ = id => document.getElementById(id);
 const ui = Object.fromEntries([
   'topbar','room','game','stars','stars-value','snowflakes','snowflakes-value','ranking','daily','language','sound','room-art','room-fx','room-hotspots',
   'speech','speech-text','avatar','speech-close','speech-next','tasks','task-badge','play','play-level','board','combo','objectives',
-  'moves','level-title','back','hammer','shuffle','hammer-cost','shuffle-cost','modal','modal-title','modal-content','modal-actions','modal-close',
+  'moves','moves-card','level-title','back','hammer','shuffle','hammer-cost','shuffle-cost','modal','modal-title','modal-content','modal-actions','modal-close',
   'modal-mark','toast','progress-label','room-progress'
 ].map(id=>[id,$(id)]));
 
@@ -211,7 +211,9 @@ function iconFor(draw, label){
 }
 function gameHud(){
   ui['level-title'].textContent=t('level')+' '+number(model.level);
-  ui.moves.textContent=number(model.moves);
+  const remaining=number(model.moves);
+  if(ui.moves.textContent!==remaining) ui.moves.textContent=remaining;
+  ui['moves-card'].classList.toggle('low',model.moves<=5);
   const items=[];
   for(const [color,left] of Object.entries(model.colors)){
     items.push([t('gems')[color-1],left,ctx=>drawAsset(ctx,'gem_'+color,0,0,50,50)]);
@@ -220,8 +222,16 @@ function gameHud(){
   if(config.ice?.length) items.push([t('ice'),model.iceLeft,ctx=>drawIce(ctx,7,7,36,2)]);
   if(config.drops?.length) items.push([t('drop'),model.drops,ctx=>drawOrnament(ctx,0,0,50)]);
   ui.objectives.replaceChildren(...items.map(([name,left,draw])=>{
-    const item=document.createElement('span');item.className='objective';item.title=name;
-    item.append(iconFor(draw,name),left?String(left):'✓');return item;
+    const item=document.createElement('span');
+    const count=document.createElement('b');
+    item.className=left?'objective':'objective complete';
+    item.title=name;
+    item.setAttribute('role','group');
+    item.setAttribute('aria-label',name+' · '+(left?number(left):t('goalDone')));
+    count.setAttribute('aria-hidden','true');
+    count.textContent=left?number(left):'✓';
+    item.append(iconFor(draw),count);
+    return item;
   }));
   ui.hammer.setAttribute('aria-pressed',String(hammer));
   ui.hammer.disabled=Boolean(animation)||finished;
