@@ -10,14 +10,15 @@ const audio = createAudio();
 const $ = id => document.getElementById(id);
 const ui = Object.fromEntries([
   'topbar','room','game','stars','stars-value','snowflakes','snowflakes-value','ranking','daily','language','sound','room-art','room-fx','room-hotspots',
-  'speech','speech-text','avatar','speech-close','speech-next','tasks','task-badge','play','play-level','board','combo','objectives',
+  'intro','intro-art','intro-text','intro-count','intro-next','intro-skip',
+  'speech','speech-text','avatar','speech-close','tasks','task-badge','task-hint','play','play-level','board','combo','objectives',
   'moves','moves-card','level-title','back','hammer','shuffle','hammer-cost','shuffle-cost','modal','modal-title','modal-content','modal-actions','modal-close',
   'modal-mark','toast','progress-label','room-progress'
 ].map(id=>[id,$(id)]));
 
 const SAVE_KEY='progress';
-const GUIDE={welcome:'prologueWelcome',tidy:'prologueTidy',play:'prologuePlay'};
-const initial = { level:1, stars:0, snowflakes:ECONOMY.initial, decor:{}, lastGift:0, score:0, prologue:'welcome', muted:false };
+const GUIDE={tidy:'prologueTidy',play:'prologuePlay'};
+const initial = { level:1, stars:0, snowflakes:ECONOMY.initial, decor:{}, lastGift:0, score:0, introSeen:false, prologue:'welcome', muted:false };
 const integer = (value,fallback=0,min=0) => Number.isSafeInteger(value) && value>=min?value:fallback;
 function restore(saved) {
   const source=saved ?? {};
@@ -27,18 +28,20 @@ function restore(saved) {
     decor[task.id]=Math.min(task.styles?3:1,integer(source.decor[task.id],1,1));
   }
   const hasDecor=Object.keys(decor).length>0;
-  const prologue=hasDecor ? (source.prologue==='play'?'play':'done') : (source.prologue==='tidy'?'tidy':'welcome');
+  const introSeen=hasDecor || source.introSeen===true;
+  const prologue=hasDecor ? (source.prologue==='play'?'play':'done') : (introSeen || source.prologue==='tidy'?'tidy':'welcome');
   // Older saves could stop here before the free cleanup, with no star to spend.
   const stars=Math.max(integer(source.stars),prologue==='tidy'?1:0);
   return {
     level:integer(source.level,1,1),stars,snowflakes:integer(source.snowflakes,integer(source.coins,ECONOMY.initial)),
-    score:integer(source.score),lastGift:integer(source.lastGift),prologue,
+    score:integer(source.score),lastGift:integer(source.lastGift),introSeen,prologue,
     muted:Boolean(source.muted),language:Object.hasOwn(TEXT,source.language)?source.language:undefined,decor
   };
 }
 
 let state={...initial};
 let language='ru';
+let introIndex=0;
 const t = key => TEXT[language]?.[key] ?? TEXT.ru[key] ?? '';
 let model, screen='room', modal, speaker, animation, frame, elapsed=0, boardPx=0, boardRatio=1;
 let selected=-1, cursor=-1, pressed=null, hammer=false, finished=false, doubled=false, extraUsed=false;
@@ -59,14 +62,37 @@ function say(key){
   ui.room.dataset.prologue=state.prologue;
   if(guide) ui.speech.dataset.guide=state.prologue;
   else delete ui.speech.dataset.guide;
-  ui['speech-next'].hidden=state.prologue!=='welcome';
   ui['speech-close'].hidden=Boolean(guide);
   ui['speech-text'].textContent=guide?t(guide):TASKS.find(task=>task.id===key)?.speech[language] ?? '';
   ui.speech.hidden=!guide && !key;
+  const showHint=state.introSeen && state.prologue==='tidy';
+  ui['task-hint'].hidden=!showHint;
+  if(showHint) ui.tasks.setAttribute('aria-describedby','task-hint');
+  else ui.tasks.removeAttribute('aria-describedby');
 }
 function focusGuide(){
-  const target={welcome:'speech-next',tidy:'tasks',play:'play'}[state.prologue];
+  const target={tidy:'tasks',play:'play'}[state.prologue];
   if(target) ui[target].focus({preventScroll:true});
+}
+function renderIntro(){
+  const slides=t('introSlides');
+  const canvas=ui['intro-art'],ctx=canvas.getContext('2d');
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  drawAsset(ctx,'intro_'+(introIndex+1),0,0,canvas.width,canvas.height,{contain:true});
+  ui['intro-count'].textContent=number(introIndex+1)+' / '+number(slides.length);
+  ui['intro-text'].textContent=slides[introIndex];
+  ui['intro-next'].textContent=t(introIndex===slides.length-1?'introEnter':'introNext');
+}
+function finishIntro(){
+  if(!ui.intro.open || state.introSeen) return;
+  const gift=state.stars===0;
+  if(gift) state.stars=1;
+  state.introSeen=true;
+  state.prologue='tidy';
+  save();
+  ui.intro.close();
+  header();say(null);focusGuide();
+  if(gift) toast(t('welcomeStar'));
 }
 function toast(text) {
   clearTimeout(toastTimer);
@@ -91,8 +117,8 @@ function header() {
   ui['progress-label'].textContent=progressText('progress',completed);
   ui['room-progress'].max=TASKS.length;
   ui['room-progress'].value=completed;
-  ui.tasks.disabled=!ready || state.prologue==='welcome';
-  ui.play.disabled=!ready || state.prologue==='welcome' || state.prologue==='tidy';
+  ui.tasks.disabled=!ready || !state.introSeen;
+  ui.play.disabled=!ready || !state.introSeen || state.prologue==='tidy';
   ui.tasks.classList.toggle('inviting',canDecorate && !ui.tasks.disabled);
   ui.play.classList.toggle('inviting',state.prologue==='play');
   ui['play-level'].textContent=t('level')+' '+number(state.level);
@@ -561,14 +587,16 @@ ui.language.addEventListener('click',()=>{
   language=language==='ru'?'en':'ru';state.language=language;save();translate();
 });
 ui.sound.addEventListener('click',()=>{state.muted=audio.toggleMute();save();header();});
-ui['speech-next'].addEventListener('click',()=>{
-  if(state.prologue!=='welcome') return;
-  const gift=state.stars===0;
-  if(gift) state.stars=1;
-  state.prologue='tidy';
-  save();header();say(null);focusGuide();
-  if(gift) toast(t('welcomeStar'));
+ui['intro-next'].addEventListener('click',()=>{
+  if(!ui.intro.open) return;
+  if(introIndex+1===t('introSlides').length) finishIntro();
+  else {
+    introIndex++;
+    renderIntro();
+  }
 });
+ui['intro-skip'].addEventListener('click',finishIntro);
+ui.intro.addEventListener('cancel',event=>{event.preventDefault();finishIntro();});
 ui['speech-close'].addEventListener('click',()=>say(null));
 ui['modal-close'].addEventListener('click',dismiss);
 ui.modal.addEventListener('cancel',event=>{event.preventDefault();dismiss();});
@@ -592,7 +620,11 @@ async function start(){
   const avatar=ui.avatar.getContext('2d');
   drawAsset(avatar,'hero_avatar',0,0,112,112);
   ui.daily.disabled=ui.ranking.disabled=ui.sound.disabled=ui.language.disabled=false;
-  focusGuide();
+  if(!state.introSeen){
+    renderIntro();
+    ui.intro.showModal();
+    ui['intro-next'].focus({preventScroll:true});
+  }else focusGuide();
   platform.ready();syncFocus();
 }
 void start();

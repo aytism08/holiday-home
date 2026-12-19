@@ -2,6 +2,7 @@ const base = new URL('../assets/', import.meta.url);
 const palette = ['#ed685e','#8bdcf7','#f8a24e','#c58b60','#79d4a9','#c49afa'];
 export const SLOTS = Object.freeze([
   'room_bg_cold','room_bg_warm','hero_avatar','rug_1','rug_2','rug_3','fireplace_fire',
+  'intro_1','intro_2','intro_3',
   'tree_1','tree_2','tree_3','garland_1','garland_2','garland_3','tree_decor','armchair',
   'gifts','mantel_decor','snowman','table_empty','table_feast','clock','fireworks',
   ...palette.map((_, index) => 'gem_' + (index + 1))
@@ -26,6 +27,53 @@ const path = (d,fill,stroke='none',width=1) => '<path d="'+d+'" fill="'+fill+'" 
 const lines = (count, draw) => Array.from({ length: count }, (_, i) => draw(i)).join('');
 const star = (x,y,scale,fill) => '<g transform="translate('+x+' '+y+') scale('+scale+')">'+path('M0-15 4-5 15-5 6 2 9 14 0 7-9 14-6 2-15-5-4-5Z',fill)+'</g>';
 const gradient = (id, top, bottom) => '<defs><linearGradient id="'+id+'" x2="0" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="'+top+'"/><stop offset="1" stop-color="'+bottom+'"/></linearGradient></defs>';
+
+function introScene(slide) {
+  const snow = (x,y,w,h,count) => lines(count,i=>circle(x+i*137%w,y+(i*79+19)%h,i%5===0?2.5:1.2,'#e9f9f4b5'));
+  const pine = (x,y,scale,fill) => '<g transform="translate('+x+' '+y+') scale('+scale+')">'+
+    rect(-4,-5,8,16,'#765051')+path('M0-109 25-64H13L36-35H21L47 0H-47L-22-35H-36L-13-64H-25Z',fill)+
+    path('M0-99 15-69 0-73-14-69ZM0-60 24-40 0-42-23-40Z','#e4f1e47d')+'</g>';
+  const box = (x,y,scale) => '<g transform="translate('+x+' '+y+') scale('+scale+')">'+
+    rect(0,0,62,42,'#ad795e',3)+rect(0,0,62,9,'#d8ab77',3)+rect(25,0,11,24,'#ebc788')+
+    rect(8,25,16,8,'#ffe6bc',1)+'</g>';
+  if(slide===1) return svg(640,360,
+    gradient('sky','#111f3f','#47647b')+rect(0,0,640,360,'url(#sky)')+
+    circle(514,74,32,'#f7e6b9')+circle(525,65,29,'#263b56')+
+    path('M0 242Q133 188 271 239T640 235V360H0Z','#9bbbcc')+
+    path('M0 280Q140 237 308 281T640 253V360H0Z','#d3e7e9')+
+    pine(107,268,1.55,'#315965')+pine(524,270,1.48,'#2c5463')+pine(585,291,1.09,'#3e7480')+
+    ellipse(325,290,157,23,'#7e9cb388')+
+    rect(214,145,223,131,'#855a51',3)+rect(380,83,27,52,'#925c55',4)+
+    path('M185 147 322 55 468 147Z','#dceff1')+path('M198 151 322 69l127 82Z','#644756')+
+    rect(247,177,54,52,'#ffd88a',4)+rect(365,177,48,52,'#ffd88a',4)+
+    path('M274 178v49m-25-25h50m90-24v49m-23-25h45','none','#9b5f51',4)+
+    rect(312,186,43,90,'#34445a',15)+circle(345,233,3,'#f8d39a')+
+    path('M319 276h35q17 45 67 84H237q56-47 82-84Z','#eef8ef')+
+    box(234,259,.83)+box(263,278,.58)+snow(0,0,640,360,46));
+  const warm=slide===3;
+  return svg(640,360,
+    gradient('walls',warm?'#644452':'#263953',warm?'#c89170':'#68828c')+
+    rect(0,0,640,360,'url(#walls)')+
+    lines(17,i=>rect(19+i*38,0,2,264,warm?'#ffdeab27':'#bbddee18'))+
+    rect(0,262,640,98,warm?'#704850':'#4b5867')+
+    lines(9,i=>path('M'+(i*77)+' 262 '+(320+(i*77-320)*1.6)+' 360','none','#25283c55',2))+
+    rect(208,56,202,166,'#443546',25)+rect(217,64,184,149,'#af9391',20)+
+    rect(226,73,166,132,'#253f60',14)+circle(352,101,15,'#f3dfb4')+
+    path('M226 178q42-15 82 1t84-1v13q0 14-14 14H240q-14 0-14-14Z','#a6c6d5')+
+    snow(231,76,155,112,28)+path('M309 68v140m-84-69h167','none','#a98f92',5)+
+    rect(200,209,216,12,'#674e58',4)+
+    rect(446,179,137,100,warm?'#a57160':'#6d6976',7)+rect(435,164,159,17,'#b18972',4)+
+    path('M473 275v-39a42 42 0 0 1 84 0v39Z','#302638','#c09b83',4)+
+    (warm
+      ? ellipse(325,314,159,22,'#b56768')+ellipse(325,314,137,12,'#e6ab81')+
+        pine(133,280,1.58,'#376f65')+star(133,105,1.25,'#ffdb83')+
+        lines(13,i=>circle(93+i*19%81,159+i*23%101,4,['#ffce83','#ef8d8a','#faf0b7'][i%3]))+
+        rect(92,264,27,20,'#c46776',2)+rect(102,264,5,20,'#f1c27b')+
+        rect(148,273,30,22,'#588d82',2)+rect(159,273,6,22,'#f0ce92')+
+        path('M488 269q-3-17 10-24-2 13 7 14-4-21 14-33-4 17 10 29 5-1 6-7 9 19-8 23Z','#f9a355')+
+        path('M502 266q5-16 13-21-3 9 13 21Z','#ffe6a3')
+      : box(105,246,1.15)+box(152,266,.87)+box(131,216,.73)+box(334,280,.82)));
+}
 
 function room(warm) {
   return svg(1000,700,
@@ -75,6 +123,7 @@ function gem(number) {
 }
 
 function object(slot) {
+  if (slot.startsWith('intro_')) return introScene(Number(slot.at(-1)));
   if (slot.startsWith('gem_')) return gem(Number(slot.at(-1)));
   if (slot.startsWith('room_bg_')) return room(slot.endsWith('warm'));
   const variant = Math.max(0, Number(slot.at(-1)) - 1 || 0);
