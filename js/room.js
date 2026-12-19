@@ -36,13 +36,18 @@ export function createRoom({ art, effects, hotspots, hud, speech, footer, onStyl
   let width = 1, height = 1, ratio = 1, scale = 1, left = 0, top = 0;
   const snow = Array.from({length:26},(_,i)=>({x:(i*47)%191,y:(i*51)%178,s:8+i%7*2,r:1+i%4*.38}));
   let particles=[];
-  let tidyTime=null;
+  let markerAnchor;
+  const reveals=new Map();
+  const revealDuration=.76;
+  const fraction=id=>reveals.has(id)?Math.min(1,reveals.get(id).time/revealDuration):1;
+  const opacity=id=>1-(1-fraction(id))**3;
 
   function transform(context) {
     context.setTransform(ratio*scale,0,0,ratio*scale,ratio*left,ratio*top);
   }
 
   function taskMarker(){
+    markerAnchor=null;
     if(!availableTask) return;
     const {id,label,price}=availableTask;
     const [x,y]=taskAnchors[id];
@@ -64,12 +69,14 @@ export function createRoom({ art, effects, hotspots, hud, speech, footer, onStyl
     const lowest=(speech.hidden?footer:speech).getBoundingClientRect().top-origin-7;
     const anchorX=left+x*scale;
     const anchorY=top+y*scale;
-    button.style.left=Math.max(halfWidth+8,Math.min(width-halfWidth-8,anchorX))+'px';
-    button.style.top=Math.min(lowest,Math.max(highest,anchorY))+'px';
+    const markerX=Math.max(halfWidth+8,Math.min(width-halfWidth-8,anchorX));
+    const markerY=Math.min(lowest,Math.max(highest,anchorY));
+    button.style.left=markerX+'px';
+    button.style.top=markerY+'px';
+    markerAnchor=[(markerX-left)/scale,(markerY-top)/scale];
   }
 
-  function staticScene() {
-    const warm = 'wall' in progress;
+  function background(warm) {
     ctx.setTransform(ratio,0,0,ratio,0,0);
     const bleed=ctx.createLinearGradient(0,0,0,height);
     bleed.addColorStop(0,warm?'#3d303d':'#1c2e3b');
@@ -79,12 +86,55 @@ export function createRoom({ art, effects, hotspots, hud, speech, footer, onStyl
     ctx.fillRect(0,0,width,height);
     transform(ctx);
     drawAsset(ctx,warm?'room_bg_warm':'room_bg_cold',0,0,WIDTH,HEIGHT);
-    if (!('tidy' in progress)) boxes.forEach(box=>drawBox(ctx,...box));
+  }
+
+  function drawScene(){
+    const warm='wall' in progress;
+    if(reveals.has('wall')){
+      background(false);
+      ctx.globalAlpha=opacity('wall');
+    }
+    background(warm);
+    ctx.globalAlpha=1;
+
+    if(!('tidy' in progress)) boxes.forEach(box=>drawBox(ctx,...box));
+    if(reveals.has('tidy')){
+      const time=reveals.get('tidy').time;
+      boxes.forEach(([x,y,w,h],index)=>{
+        const phase=Math.max(0,Math.min(1,(time-index*.09)/.48));
+        const shrink=1-phase*.45;
+        ctx.globalAlpha=1-phase;
+        drawBox(ctx,x+w*(1-shrink)/2,y-phase*48,w*shrink,h*shrink);
+      });
+      ctx.globalAlpha=1;
+    }
+
+    for(const [id,slot,x,y,w,h,count] of furniture){
+      if(!(id in progress)) continue;
+      const current=count?slot+'_'+progress[id]:slot;
+      const reveal=reveals.get(id);
+      if(!reveal){
+        drawAsset(ctx,current,x,y,w,h);
+        continue;
+      }
+      const phase=opacity(id),growth=.52+phase*.48;
+      const cx=x+w/2,cy=y+h/2;
+      const [originX,originY]=reveal.origin;
+      if(reveal.previous!==undefined && count){
+        ctx.globalAlpha=1-phase;
+        drawAsset(ctx,slot+'_'+reveal.previous,x,y,w,h);
+      }
+      ctx.globalAlpha=phase;
+      drawAsset(ctx,current,originX+(cx-originX)*phase-w*growth/2,originY+(cy-originY)*phase-h*growth/2,w*growth,h*growth);
+      ctx.globalAlpha=1;
+    }
+  }
+
+  function staticScene() {
+    drawScene();
     hotspots.replaceChildren();
-    for (const [id,slot,x,y,w,h,count] of furniture) {
-      if (!(id in progress)) continue;
-      drawAsset(ctx,count?slot+'_'+progress[id]:slot,x,y,w,h);
-      if (!count) continue;
+    for (const [id,,x,y,w,h,count] of furniture) {
+      if (!count || !(id in progress)) continue;
       const button=document.createElement('button');
       button.className='hotspot';
       button.style.left=(left+x*scale)+'px';
@@ -115,6 +165,13 @@ export function createRoom({ art, effects, hotspots, hud, speech, footer, onStyl
   }
 
   function render(time,dt) {
+    if(reveals.size){
+      for(const [id,reveal] of reveals){
+        reveal.time+=dt;
+        if(reveal.time>=revealDuration) reveals.delete(id);
+      }
+      drawScene();
+    }
     fx.setTransform(1,0,0,1,0,0);
     fx.clearRect(0,0,effects.width,effects.height);
     transform(fx);
@@ -129,42 +186,30 @@ export function createRoom({ art, effects, hotspots, hud, speech, footer, onStyl
       fx.arc(416+(dot.x+t*5)%191,226+(dot.y+t*dot.s)%178,dot.r,0,Math.PI*2);
       fx.fill();
     }
-    if ('fireworks' in progress) {
-      fx.globalAlpha=.48+.48*Math.sin(t*2);
-      drawAsset(fx,'fireworks',425,228,177,166);
-      fx.globalAlpha=1;
-      for (let burst=0;burst<3;burst++) {
-        const phase=(t*.62+burst*.36)%1;
-        fx.fillStyle=['#ffd78f','#f3a3ae','#c5e9f5'][burst];
-        fx.globalAlpha=1-phase;
-        for (let i=0;i<12;i++) {
-          const angle=i*Math.PI/6+burst;
-          fx.fillRect(446+burst*60+Math.cos(angle)*phase*50,260+burst*16+Math.sin(angle)*phase*50+phase*phase*16,3,3);
-        }
-      }
-    }
     fx.restore();
     if ('fire' in progress) {
+      const fade=fraction('fire')**3;
       const glow=fx.createRadialGradient(782,477,5,782,477,125);
       glow.addColorStop(0,'#ffab5f88');glow.addColorStop(1,'#ffab5f00');
-      fx.globalAlpha=.68+.18*Math.sin(t*7);
+      fx.globalAlpha=(.68+.18*Math.sin(t*7))*fade;
       fx.fillStyle=glow;
       fx.fillRect(650,352,264,250);
-      fx.globalAlpha=.64+.25*Math.sin(t*9);
+      fx.globalAlpha=(.64+.25*Math.sin(t*9))*fade;
       drawAsset(fx,'fireplace_fire',725,405+2*Math.sin(t*11),113,115);
-      fx.globalAlpha=1;
+      fx.globalAlpha=fade;
       for(let i=0;i<11;i++){
         const phase=(t*.8+i*.17)%1;
         fx.fillStyle='rgba(255,204,119,'+(1-phase)+')';
         fx.fillRect(745+(i*37)%64+Math.sin(t+i)*5,482-phase*94,2.5,2.5);
       }
+      fx.globalAlpha=1;
     }
     if ('garland' in progress) {
       const colors=[['#ffd787'],['#afe6ff'],['#ffcc89','#ef9098','#9fe9cc','#bfb0ff']][progress.garland-1];
       for(let i=0;i<20;i++){
         const x=8+i*21,p=(x%210)/210;
         fx.fillStyle=colors[i%colors.length];
-        fx.globalAlpha=.17+.13*Math.sin(t*3+i*.75);
+        fx.globalAlpha=(.17+.13*Math.sin(t*3+i*.75))*opacity('garland');
         fx.beginPath();fx.arc(260+x*470/420,167+(16+153*p*(1-p))*82/70,11,0,Math.PI*2);fx.fill();
       }
       fx.globalAlpha=1;
@@ -173,23 +218,13 @@ export function createRoom({ art, effects, hotspots, hud, speech, footer, onStyl
       fx.strokeStyle='#f9e8c49c';
       for(let i=0;i<3;i++){
         const p=(t*.6+i*.3)%1;
-        fx.globalAlpha=1-p;
+        fx.globalAlpha=(1-p)*opacity('feast');
         fx.beginPath();
         fx.moveTo(607+i*5,517-p*28);
         fx.quadraticCurveTo(595+i*5,507-p*28,607+i*5,499-p*28);
         fx.stroke();
       }
       fx.globalAlpha=1;
-    }
-    if(tidyTime!==null){
-      tidyTime+=dt;
-      boxes.forEach(([x,y,w,h],index)=>{
-        const phase=Math.max(0,Math.min(1,(tidyTime-index*.09)/.48));
-        const shrink=1-phase*.45;
-        fx.globalAlpha=1-phase;
-        drawBox(fx,x+w*(1-shrink)/2,y-phase*48,w*shrink,h*shrink);
-      });
-      if(tidyTime>=.75) tidyTime=null;
     }
     for (const p of particles) {
       if((p.delay ?? 0)>0){p.delay-=dt;continue;}
@@ -212,7 +247,6 @@ export function createRoom({ art, effects, hotspots, hud, speech, footer, onStyl
   function celebrate(id) {
     if(reduced) return;
     if(id==='tidy'){
-      tidyTime=0;
       particles=boxes.flatMap(([x,y,w,h],index)=>Array.from({length:9},()=>({
         x:x+w/2+(Math.random()-.5)*w*.8,y:y+h*.28,
         vx:(Math.random()-.5)*180,vy:-45-Math.random()*145,life:.55+Math.random()*.4,
@@ -220,11 +254,22 @@ export function createRoom({ art, effects, hotspots, hud, speech, footer, onStyl
       })));
       return;
     }
-    const [x,y]=taskAnchors[id] || [500,380];
+    const [x,y]=reveals.get(id)?.origin || taskAnchors[id];
     particles=Array.from({length:38},()=>({
       x,y,vx:(Math.random()-.5)*270,vy:-Math.random()*210,life:.45+Math.random()*.65,size:2+Math.random()*5
     }));
   }
 
-  return { resize, render, celebrate, update(next,names,task){ progress=next;labels=names;availableTask=task;staticScene(); } };
+  function update(next,names,task,changedId){
+    if(changedId && !reduced){
+      const origin=(availableTask?.id===changedId && markerAnchor) || taskAnchors[changedId];
+      reveals.set(changedId,{origin,time:0,previous:progress[changedId]});
+    }
+    progress={...next};
+    labels=names;
+    availableTask=task;
+    staticScene();
+  }
+
+  return { resize, render, celebrate, update };
 }

@@ -117,6 +117,10 @@ dialog button:focus-visible{outline-color:#187861}
 .intro-actions button{min-height:2.22rem;padding:.4rem .68rem;font-size:clamp(.77rem,3vw,.93rem)}
 .intro-skip{border-color:#c8ad7a;background:#1c343c;color:#ffeac0}
 .intro-dialog button:focus-visible{outline-color:#fff0b8}
+.finale-dialog{width:min(calc(100% - 1.2rem),42rem);text-align:center}
+.finale-dialog h2{margin:0;color:#ffe2a2}
+.finale-dialog #finale-text{min-height:4.2em;color:#fff8e5;font-size:clamp(.82rem,3.35vw,1rem);line-height:1.4}
+.finale-dialog .intro-actions{justify-content:center}
 .modal-close{position:absolute;top:.44rem;right:.46rem}
 .modal-mark{display:grid;place-items:center;width:clamp(1.95rem,8dvh,3.15rem);aspect-ratio:1;margin:0 auto .3rem;border-radius:50%;background:linear-gradient(#71c28d,#2e8863);border:2px solid #f5d98a;border-bottom-color:#b18345;color:#fff5c6;font-size:clamp(1.05rem,4.3dvh,1.72rem);line-height:1}
 dialog[data-kind="win"] .modal-mark,dialog[data-kind="ranking"] .modal-mark{background:linear-gradient(#fff6ae,#efb33d);color:#8b4d20}

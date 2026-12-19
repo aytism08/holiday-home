@@ -35,6 +35,7 @@ export function createAudio({ documentRef = globalThis.document, windowRef = glo
     osc.start(start);
     osc.stop(start + duration + 0.015);
     osc.onended = () => { osc.disconnect(); gain.disconnect(); };
+    return osc;
   }
 
   function melody(frequencies, spacing = 0.075, duration = 0.23) {
@@ -105,11 +106,12 @@ export function createAudio({ documentRef = globalThis.document, windowRef = glo
     playMatch(comboStep = 1) { const pitch = 420 * 2 ** (Math.min(10, comboStep - 1) / 9); melody([pitch, pitch * 1.5]); },
     playExplosion() { note(125, 0.25, { type: 'triangle', end: 38, volume: 0.26 }); },
     playBells() {
+      const voices=[];
       for(let strike=0;strike<4;strike++){
         const delay=strike*.57;
-        note(220,1.2,{delay,type:'triangle',volume:.19});
-        note(659.25,.92,{delay,volume:.075});
+        voices.push(note(220,1.2,{delay,type:'triangle',volume:.19}),note(659.25,.92,{delay,volume:.075}));
       }
+      return () => voices.forEach(voice=>{try { voice?.stop(); } catch { /* The note has already ended. */ }});
     },
     playChime() { melody([698.46, 1046.5], 0.08, 0.42); }
   };

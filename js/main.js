@@ -3,6 +3,7 @@ import { createAudio } from './audio.js';
 import { preloadAssets, drawAsset, drawIce, drawOrnament } from './assets.js';
 import { generateLevel, TASKS, TEXT, ECONOMY, SNOWFLAKE } from './data.js';
 import { createRoom } from './room.js';
+import { createFinale } from './finale.js';
 import { Match3, findMove, renderBoard, SIZE } from './match3.js';
 
 const platform = createPlatform({ namespace:'holiday_home',leaderboard:'holiday_home' });
@@ -11,13 +12,14 @@ const $ = id => document.getElementById(id);
 const ui = Object.fromEntries([
   'topbar','room','game','stars','stars-value','snowflakes','snowflakes-value','ranking','daily','language','sound','room-art','room-fx','room-hotspots',
   'intro','intro-art','intro-text','intro-count','intro-next','intro-skip',
+  'finale','finale-art','finale-title','finale-text','finale-continue',
   'speech','speech-text','avatar','speech-close','room-actions','tasks','task-badge','task-hint','play','play-level','board','combo','objectives',
   'moves','moves-card','level-title','back','hammer','shuffle','hammer-cost','shuffle-cost','modal','modal-title','modal-content','modal-actions','modal-close',
   'modal-mark','toast','progress-label','room-progress','first-match-hint','first-match-coordinates'
 ].map(id=>[id,$(id)]));
 
 const SAVE_KEY='progress';
-const initial = { level:1, stars:0, snowflakes:ECONOMY.initial, decor:{}, lastGift:0, score:0, introSeen:false, firstMatchSeen:false, prologue:'welcome', muted:false };
+const initial = { level:1, stars:0, snowflakes:ECONOMY.initial, decor:{}, lastGift:0, score:0, introSeen:false, firstMatchSeen:false, finalePending:false, prologue:'welcome', muted:false };
 const integer = (value,fallback=0,min=0) => Number.isSafeInteger(value) && value>=min?value:fallback;
 function restore(saved) {
   const source=saved ?? {};
@@ -34,6 +36,7 @@ function restore(saved) {
   return {
     level:integer(source.level,1,1),stars,snowflakes:integer(source.snowflakes,integer(source.coins,ECONOMY.initial)),
     score:integer(source.score),lastGift:integer(source.lastGift),introSeen,prologue,firstMatchSeen:source.firstMatchSeen===true,
+    finalePending:source.finalePending===true && Object.hasOwn(decor,'fireworks'),
     muted:Boolean(source.muted),language:Object.hasOwn(TEXT,source.language)?source.language:undefined,decor
   };
 }
@@ -49,6 +52,15 @@ let activeFocus = !document.hidden && document.hasFocus();
 let ad=false, ready=false, raf=0, last=0, clock=0, toastTimer, generation=0, dailyRefresh=0, dirty=true;
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const number = value=>new Intl.NumberFormat(language).format(value);
+let stopFinaleBells;
+const finale=createFinale({
+  canvas:ui['finale-art'],reducedMotion:reduced,
+  onMidnight(){
+    ui['finale-title'].textContent=t('finaleGreeting');
+    ui['finale-text'].textContent=TASKS.at(-1).speech[language];
+    if(stopFinaleBells) audio.playExplosion();
+  }
+});
 
 const room=createRoom({
   art:ui['room-art'],effects:ui['room-fx'],hotspots:ui['room-hotspots'],
@@ -104,6 +116,27 @@ function finishIntro(){
   header();say(null);paintRoom();focusGuide();
   if(gift) toast(t('welcomeStar'));
 }
+function openFinale(withSound){
+  ui['finale-title'].textContent=t('finaleMidnight');
+  ui['finale-text'].textContent=t('finaleChimes');
+  finale.start();
+  ui.finale.showModal();
+  ui['finale-continue'].focus({preventScroll:true});
+  if(withSound){
+    audio.unlock();
+    stopFinaleBells=audio.playBells();
+  }
+}
+function closeFinale(){
+  if(!ui.finale.open) return;
+  stopFinaleBells?.();
+  stopFinaleBells=undefined;
+  state.finalePending=false;
+  save();
+  ui.finale.close();
+  say('fireworks');paintRoom();
+  ui.play.focus({preventScroll:true});
+}
 function toast(text) {
   clearTimeout(toastTimer);
   ui.toast.textContent=text;ui.toast.hidden=false;
@@ -153,11 +186,11 @@ function translate(){
   }
   say(speaker);header();paintRoom();
 }
-function paintRoom(){
+function paintRoom(changedId){
   const task=currentTask();
   const names=Object.fromEntries(TASKS.map(item=>[item.id,item.label[language]]));
   const marker=canRepair(task)?{id:task.id,label:names[task.id],price:'★ '+number(task.cost)}:null;
-  room.update(state.decor,names,marker);
+  room.update(state.decor,names,marker,changedId);
 }
 function gameplayAllowed(){return ready && activeFocus && !ad && screen==='game' && !finished && !modal;}
 function syncFocus(){
@@ -177,7 +210,8 @@ audio.onFocusChange(focused=>{activeFocus=focused;syncFocus();});
 function tick(now){
   const dt=last?Math.min(45,now-last):0;
   last=now;clock+=dt;
-  if(screen==='room'){
+  if(ui.finale.open) finale.render(dt/1000);
+  else if(screen==='room'){
     room.render(clock,dt/1000);
     if(now-dailyRefresh>=1000){
       dailyRefresh=now;
@@ -445,17 +479,23 @@ function updateGiftCountdown(){
 
 function purchase(task,style,purchased=false){
   const guiding=task.id==='tidy' && state.prologue==='tidy';
+  const finalTask=!purchased && task.id==='fireworks';
   if(!purchased){
     if(currentTask()!==task || !canRepair(task)) return;
     state.stars-=task.cost;
   }
   state.decor[task.id]=style;
   if(guiding) state.prologue='play';
+  if(finalTask) state.finalePending=true;
   save();header();close();
   if(!purchased) say(task.id);
-  paintRoom();room.celebrate(task.id);
+  if(finalTask){
+    paintRoom();
+    openFinale(true);
+    return;
+  }
+  paintRoom(task.id);room.celebrate(task.id);
   if(guiding){audio.unlock();audio.playChime();}
-  else if(!purchased && task.id==='fireworks') audio.playBells();
   else if(!purchased && task.id==='tree') audio.playChime();
   else audio.playReward();
   if(guiding) focusGuide();
@@ -643,6 +683,8 @@ ui['intro-next'].addEventListener('click',()=>{
 });
 ui['intro-skip'].addEventListener('click',finishIntro);
 ui.intro.addEventListener('cancel',event=>{event.preventDefault();finishIntro();});
+ui['finale-continue'].addEventListener('click',closeFinale);
+ui.finale.addEventListener('cancel',event=>{event.preventDefault();closeFinale();});
 ui['speech-close'].addEventListener('click',()=>{
   say(null);paintRoom();
   (canRepair(currentTask())?ui.tasks:ui.play).focus({preventScroll:true});
@@ -673,7 +715,8 @@ async function start(){
     renderIntro();
     ui.intro.showModal();
     ui['intro-next'].focus({preventScroll:true});
-  }else focusGuide();
+  }else if(state.finalePending) openFinale(false);
+  else focusGuide();
   platform.ready();syncFocus();
 }
 void start();

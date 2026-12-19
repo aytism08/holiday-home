@@ -140,6 +140,8 @@ export const TEXT = {
       'Успею навести красоту к празднику! Пора засучить рукава и превратить эту гостиную в настоящую новогоднюю сказку!'
     ],
     introNext:'Далее', introSkip:'Пропустить', introEnter:'В гостиную!',
+    finaleMidnight:'Полночь', finaleChimes:'За окном тихо. Слышен первый удар курантов.',
+    finaleGreeting:'С Новым годом!',
     taskHint:'Откройте «Задачи» и нажмите «Украсить ★ 1».',
     roomTaskHint:'Выберите дело в «Задачах» или нажмите золотой маркер.',
     storyStar:'Для следующего дела понадобится ещё одна звезда!', storyContinue:'К следующему делу',
@@ -164,6 +166,8 @@ export const TEXT = {
       'There’s still time to make it beautiful for the holidays! I’d better roll up my sleeves and turn this living room into a New Year’s fairytale!'
     ],
     introNext:'Next', introSkip:'Skip', introEnter:'To the living room!',
+    finaleMidnight:'Midnight', finaleChimes:'It’s quiet outside. The clock begins to strike.',
+    finaleGreeting:'Happy New Year!',
     taskHint:'Open Tasks and choose “Decorate ★ 1.”',
     roomTaskHint:'Pick a task in the planner or tap the gold marker.',
     storyStar:'We’ll need one more star for the next job!', storyContinue:'Back to the next task',
