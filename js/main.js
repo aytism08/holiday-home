@@ -21,6 +21,7 @@ const ui = Object.fromEntries([
 ].map(id=>[id,$(id)]));
 
 const SAVE_KEY='progress';
+const BOARD_CENTER=Math.floor((SIZE-1)/2)*(SIZE+1);
 const initial = { level:1, stars:0, snowflakes:ECONOMY.initial, decor:{}, lastGift:0, score:0, introSeen:false, firstMatchSeen:false, friendsScene:null, finalePending:false, prologue:'welcome', muted:false };
 const integer = (value,fallback=0,min=0) => Number.isSafeInteger(value) && value>=min?value:fallback;
 function restore(saved) {
@@ -53,7 +54,7 @@ let introIndex=0;
 const t = key => TEXT[language]?.[key] ?? TEXT.ru[key] ?? '';
 let model, screen='room', modal, speaker, animation, frame, elapsed=0, boardPx=0, boardRatio=1;
 let guidedMove=null;
-let selected=-1, cursor=-1, pressed=null, activeBooster=null, finished=false, doubled=false, extraUsed=false;
+let selected=-1, cursor=-1, hovered=-1, pressed=null, activeBooster=null, finished=false, doubled=false, extraUsed=false;
 let activeFocus = !document.hidden && document.hasFocus();
 let ad=false, ready=false, raf=0, last=0, clock=0, toastTimer, generation=0, dailyRefresh=0, dirty=true;
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -261,7 +262,8 @@ function tick(now){
     }
     if(dirty && boardPx){
       renderBoard(ui.board.getContext('2d'),boardPx,model,{
-        selected,cursor,frame,fraction:frame?Math.min(1,elapsed/frame.duration):0,hint:animation?null:guidedMove
+        selected,cursor,frame,fraction:frame?Math.min(1,elapsed/frame.duration):0,
+        hint:animation?null:guidedMove,preview:boosterPreview(),reducedMotion:reduced
       });
       dirty=false;
     }
@@ -313,7 +315,7 @@ function enterLevel(){
   model.level=state.level;
   const targetColor=Number(Object.keys(model.colors)[0]);
   setGuidedMove(model.level===1 && !state.firstMatchSeen?findMove(model.board,targetColor):null);
-  selected=cursor=-1;pressed=null;activeBooster=null;finished=false;doubled=false;extraUsed=false;
+  selected=cursor=hovered=-1;pressed=null;activeBooster=null;finished=false;doubled=false;extraUsed=false;
   animation=frame=null; ui.combo.textContent='';
   close(); setScreen('game'); gameHud();dirty=true;
 }
@@ -374,19 +376,24 @@ function nextAnimation(){
     animation=frame=null;ui.combo.textContent='';gameHud();checkOutcome();return;
   }
   frame=next.value;
-  if(reduced) frame.duration=1;
-  if(frame.type==='swap') audio.playSwap();
-  if(frame.type==='chip') audio.playChime();
+  if(reduced) frame.duration=frame.effect?100:1;
+  if(frame.effect) audio.playBooster(frame.effect.id);
+  else if(frame.type==='swap') audio.playSwap();
   if(frame.type==='clear'){
     if(guidedMove && !state.firstMatchSeen){
       state.firstMatchSeen=true;
       save();
     }
-    audio.playMatch(frame.combo);
-    if(frame.exploded) audio.playExplosion();
+    if(!frame.effect){
+      audio.playMatch(frame.combo);
+      if(frame.exploded) audio.playExplosion();
+    }
     if(frame.combo>1) ui.combo.textContent='×'+frame.combo;
   }
-  if(frame.type==='shuffle'){audio.playChime();toast(t('reshuffled'));}
+  if(frame.type==='shuffle'){
+    if(!frame.effect) audio.playChime();
+    toast(t('reshuffled'));
+  }
   if(frame.collected) audio.playReward();
   gameHud();
 }
@@ -403,6 +410,13 @@ function checkOutcome(){
   }
 }
 function canPlay(){return gameplayAllowed() && !animation && !!model;}
+function boosterPreview(){
+  if(!activeBooster || animation) return null;
+  const aim=hovered>=0?hovered:cursor>=0?cursor:BOARD_CENTER;
+  if(activeBooster!=='glove') return pressed && hovered<0?null:{id:activeBooster,origin:aim};
+  if(pressed && pressed.swipe!==null) return {id:'glove',origin:pressed.index,target:pressed.swipe};
+  return {id:'glove',origin:selected>=0?selected:pressed?.index ?? aim,target:aim};
+}
 function useBooster(id,sequence){
   if(state.boosters[id]<=0) return;
   state.boosters[id]--;
@@ -434,23 +448,52 @@ function cell(event){
   const y=Math.floor((event.clientY-rect.top)/rect.height*SIZE);
   return x>=0&&x<SIZE&&y>=0&&y<SIZE?y*SIZE+x:-1;
 }
+function swipeTarget(gesture,event){
+  const dx=event.clientX-gesture.x,dy=event.clientY-gesture.y;
+  if(Math.max(Math.abs(dx),Math.abs(dy))<=ui.board.clientWidth/SIZE*.29) return null;
+  const horizontal=Math.abs(dx)>Math.abs(dy);
+  const x=gesture.index%SIZE+(horizontal?Math.sign(dx):0);
+  const y=Math.floor(gesture.index/SIZE)+(horizontal?0:Math.sign(dy));
+  return x>=0&&x<SIZE&&y>=0&&y<SIZE?y*SIZE+x:-1;
+}
 ui.board.addEventListener('pointerdown',event=>{
   if(!canPlay() || event.button!==0 || pressed) return;
-  pressed={index:cell(event),x:event.clientX,y:event.clientY,id:event.pointerId};
+  const index=cell(event);
+  if(index<0) return;
+  pressed={index,x:event.clientX,y:event.clientY,id:event.pointerId,swipe:null};
+  if(activeBooster){hovered=index;dirty=true;}
   ui.board.setPointerCapture(event.pointerId);
 });
-ui.board.addEventListener('pointercancel',()=>{pressed=null;});
+ui.board.addEventListener('pointermove',event=>{
+  if(!activeBooster || !canPlay() || (pressed && event.pointerId!==pressed.id)) return;
+  const target=cell(event);
+  const swipe=pressed && activeBooster==='glove'?swipeTarget(pressed,event):null;
+  if(target===hovered && (!pressed || swipe===pressed.swipe)) return;
+  hovered=target;
+  if(pressed) pressed.swipe=swipe;
+  dirty=true;
+});
+ui.board.addEventListener('pointerleave',()=>{hovered=-1;dirty=true;});
+function cancelPointer(event){
+  if(pressed?.id!==event.pointerId) return;
+  pressed=null;hovered=-1;dirty=true;
+}
+ui.board.addEventListener('pointercancel',cancelPointer);
+ui.board.addEventListener('lostpointercapture',cancelPointer);
 ui.board.addEventListener('pointerup',event=>{
   if(!pressed || event.pointerId!==pressed.id) return;
-  const {index,x,y}=pressed;pressed=null;
-  if(!canPlay() || index<0) return;
-  const dx=event.clientX-x,dy=event.clientY-y;
-  if(activeBooster!=='hammer' && activeBooster!=='cross' && Math.max(Math.abs(dx),Math.abs(dy))>ui.board.clientWidth/SIZE*.29){
-    const horizontal=Math.abs(dx)>Math.abs(dy);
-    const nextX=index%SIZE+(horizontal?Math.sign(dx):0);
-    const nextY=Math.floor(index/SIZE)+(horizontal?0:Math.sign(dy));
-    if(nextX>=0&&nextX<SIZE&&nextY>=0&&nextY<SIZE) swapTiles(index,nextY*SIZE+nextX);
-  }else hit(index);
+  const gesture=pressed;
+  pressed=null;
+  if(event.pointerType!=='mouse') hovered=-1;
+  dirty=true;
+  if(!canPlay()) return;
+  if(activeBooster==='hammer' || activeBooster==='cross'){
+    hit(cell(event));
+    return;
+  }
+  const next=swipeTarget(gesture,event);
+  if(next===null) hit(gesture.index);
+  else if(next>=0) swapTiles(gesture.index,next);
 });
 ui.board.addEventListener('keydown',event=>{
   const keys={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};
@@ -458,7 +501,8 @@ ui.board.addEventListener('keydown',event=>{
   if(!delta && event.key!=='Enter' && event.key!==' ') return;
   event.preventDefault();
   if(!canPlay()) return;
-  if(cursor<0) cursor=guidedMove?.[0] ?? 0;
+  if(cursor<0) cursor=activeBooster?(hovered>=0?hovered:BOARD_CENTER):(guidedMove?.[0] ?? 0);
+  hovered=-1;
   if(delta){
     const x=Math.max(0,Math.min(7,cursor%SIZE+delta[0]));
     const y=Math.max(0,Math.min(7,Math.floor(cursor/SIZE)+delta[1]));
@@ -469,17 +513,21 @@ ui.board.addEventListener('keydown',event=>{
 ui.board.addEventListener('blur',()=>{cursor=-1;dirty=true;});
 for(const id of Object.keys(BOOSTERS)) ui[id].addEventListener('click',()=>{
   if(!canPlay() || guidedMove) return;
+  audio.unlock();
   activeBooster=activeBooster===id?null:id;
-  selected=-1;dirty=true;
+  selected=hovered=-1;dirty=true;
   if(!state.boosters[id]){
     activeBooster=null;
     gameHud();
     open({kind:'booster',id});
   }else if(id==='shuffle'){
-    useBooster(id,(function*(){model.reshuffle();yield {type:'shuffle',duration:260};})());
+    useBooster(id,(function*(){model.reshuffle();yield {type:'shuffle',duration:360,effect:{id}};})());
   }else{
     gameHud();
-    if(activeBooster) toast(t(({hammer:'pickHammer',cross:'pickCross',glove:'pickGlove'})[id]));
+    if(activeBooster){
+      ui.board.focus({preventScroll:true});
+      toast(t(({hammer:'pickHammer',cross:'pickCross',glove:'pickGlove'})[id]));
+    }
   }
 });
 

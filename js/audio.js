@@ -105,6 +105,25 @@ export function createAudio({ documentRef = globalThis.document, windowRef = glo
     playSwap() { note(345, 0.1, { end: 540, type: 'triangle', volume: 0.075 }); },
     playMatch(comboStep = 1) { const pitch = 420 * 2 ** (Math.min(10, comboStep - 1) / 9); melody([pitch, pitch * 1.5]); },
     playExplosion() { note(125, 0.25, { type: 'triangle', end: 38, volume: 0.26 }); },
+    playBooster(id) {
+      switch(id){
+        case 'hammer':
+          note(345,.13,{type:'triangle',end:84});
+          note(1300,.16,{delay:.035,volume:.075});
+          break;
+        case 'cross':
+          note(170,.28,{type:'triangle',end:52,volume:.2});
+          melody([392,587.33,783.99],.042,.21);
+          break;
+        case 'glove':
+          melody([523.25,698.46,880],.055,.18);
+          break;
+        case 'shuffle':
+          note(360,.32,{type:'triangle',end:880,volume:.09});
+          note(987.77,.23,{delay:.18,volume:.1});
+          break;
+      }
+    },
     playBells() {
       const voices=[];
       for(let strike=0;strike<4;strike++){

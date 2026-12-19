@@ -87,7 +87,8 @@ test('hammer chips only one ice layer or breaks one tile without spending a move
   const game = fixture({moves:12,colors:{6:99},ice:[59],layers:2,drops:[3]});
   game.board[51]={drop:true};
   const tile=game.board[59];
-  [...game.hammer(59)];
+  const [chip]=game.hammer(59);
+  assert.deepEqual(chip.effect,{id:'hammer',cells:[59]});
   assert.equal(game.ice[59],1);
   assert.equal(game.board[59],tile);
   assert.equal(game.drops,1);
@@ -119,6 +120,7 @@ test('cross clears exactly one row and column before cascades without spending m
   const effect=game.cross(27);
   const frame=effect.next().value;
   assert.equal(frame.type,'clear');
+  assert.deepEqual(frame.effect,{id:'cross',cells:[27]});
   assert.equal(frame.exploded,true);
   assert.equal(frame.cells.size,15);
   assert.ok([...frame.cells].every(i=>Math.floor(i/8)===3 || i%8===3));
@@ -131,6 +133,7 @@ test('glove keeps a non-matching swap and can deliver an adjacent ornament', () 
   const [first,second]=game.board;
   const frames=[...game.move(0,1,{free:true})];
   assert.equal(frames[0].type,'swap');
+  assert.deepEqual(frames[0].effect,{id:'glove',cells:[0,1]});
   assert.equal(game.board[0],second);
   assert.equal(game.board[1],first);
   assert.equal(game.moves,generateLevel(1).moves);

@@ -9,6 +9,15 @@ const adjacent = (a,b) => valid(a) && valid(b) && Math.abs(row(a)-row(b))+Math.a
 const colorAt = (board,index) => board[index]?.color || 0;
 const swap = (board,a,b) => { [board[a],board[b]]=[board[b],board[a]]; };
 
+function crossCells(index){
+  const cells=new Set();
+  for(let step=0;step<SIZE;step++){
+    cells.add(row(index)*SIZE+step);
+    cells.add(step*SIZE+col(index));
+  }
+  return cells;
+}
+
 export function findMatches(board) {
   const runs=[];
   for (const axis of ['row','column']) {
@@ -129,7 +138,8 @@ export class Match3 {
   *move(a,b,{free=false}={}) {
     if (!this.canSwap(a,b,free)) return;
     swap(this.board,a,b);
-    yield {type:'swap',delta:new Map([[a,b-a],[b,a-b]]),duration:145};
+    const effect=free?{id:'glove',cells:[a,b]}:undefined;
+    yield {type:'swap',delta:new Map([[a,b-a],[b,a-b]]),duration:free?280:145,effect};
     const direct=new Map();
     if(this.board[a].special) direct.set(a,this.board[b].color);
     if(this.board[b].special) direct.set(b,this.board[a].color);
@@ -153,28 +163,25 @@ export class Match3 {
 
   *hammer(index) {
     if(!this.canHammer(index)) return;
+    const effect={id:'hammer',cells:[index]};
     if(this.ice[index]){
       this.ice[index]--;this.score+=12;
-      yield {type:'chip',cells:new Set([index]),duration:190};
+      yield {type:'chip',cells:new Set([index]),duration:280,effect};
       const drops=this.drops;
       yield* this.collectOrnaments(1);
       if(this.drops<drops) yield* this.resolve(findMatches(this.board),new Map(),[]);
       return;
     }
-    yield* this.resolve([],new Map([[index,0]]),[]);
+    yield* this.resolve([],new Map([[index,0]]),[],effect);
   }
 
   *cross(index) {
     if(!valid(index) || this.moves<=0 || this.won) return;
-    const direct=new Map();
-    for(let step=0;step<SIZE;step++){
-      direct.set(row(index)*SIZE+step,0);
-      direct.set(step*SIZE+col(index),0);
-    }
-    yield* this.resolve([],direct,[]);
+    const direct=new Map([...crossCells(index)].map(cell=>[cell,0]));
+    yield* this.resolve([],direct,[],{id:'cross',cells:[index]});
   }
 
-  *resolve(groups,direct,preference) {
+  *resolve(groups,direct,preference,effect) {
     for(let combo=1;groups.length || direct.size;combo++){
       const cleared=new Set(direct.keys());
       const created=new Map();
@@ -203,7 +210,8 @@ export class Match3 {
           this.board.forEach((other,j)=>{if(other?.color===wanted) cleared.add(j);});
         }
       }
-      yield {type:'clear',cells:cleared,combo,exploded,duration:210};
+      const impact=combo===1?effect:undefined;
+      yield {type:'clear',cells:cleared,combo,exploded,duration:impact?320:210,effect:impact};
       for(const index of cleared){
         const tile=this.board[index];
         if(this.ice[index]) { this.ice[index]--;this.score+=12*combo; }
@@ -297,7 +305,7 @@ function tileArtwork(ctx,tile,x,y,size) {
   ctx.stroke();
 }
 
-export function renderBoard(ctx, size, model, {selected=-1, cursor=-1, frame, fraction=0, hint} = {}) {
+export function renderBoard(ctx, size, model, {selected=-1, cursor=-1, frame, fraction=0, hint, preview, reducedMotion=false} = {}) {
   const step=size/SIZE;
   ctx.clearRect(0,0,size,size);
   for(let i=0;i<CELLS;i++){
@@ -305,7 +313,7 @@ export function renderBoard(ctx, size, model, {selected=-1, cursor=-1, frame, fr
     ctx.fillStyle=(col(i)+row(i))%2?'#203b43':'#294750';
     ctx.fillRect(x+step*.035,y+step*.035,step*.93,step*.93);
     if(model.ice[i]) drawIce(ctx,x+step*.035,y+step*.035,step*.93,model.ice[i]);
-    if(i===selected || i===cursor){
+    if(!preview && (i===selected || i===cursor)){
       ctx.strokeStyle=i===selected?'#ffdc92':'#c0e5e7';
       ctx.lineWidth=Math.max(2,step*.045);
       ctx.strokeRect(x+step*.065,y+step*.065,step*.87,step*.87);
@@ -323,7 +331,7 @@ export function renderBoard(ctx, size, model, {selected=-1, cursor=-1, frame, fr
     const edge=step*(pop ? .04+fraction*.28 : .04);
     ctx.globalAlpha=pop ? 1-fraction*.95 : frame?.type==='shuffle' ? .45+fraction*.55 : 1;
     tileArtwork(ctx,tile,x+edge,y+edge,step-edge*2);
-    if(hit){
+    if(hit && !frame.effect){
       ctx.globalAlpha=1-fraction;
       ctx.fillStyle=frame.type==='chip'?'#b8edff':colors[tile.color||0];
       for(let j=0;j<6;j++){
@@ -335,6 +343,96 @@ export function renderBoard(ctx, size, model, {selected=-1, cursor=-1, frame, fr
   }
   ctx.globalAlpha=1;
   if(hint) drawMoveHint(ctx,step,hint);
+  if(preview) drawBoosterPreview(ctx,step,model,preview);
+  if(frame?.effect) drawBoosterEffect(ctx,step,frame.effect,reducedMotion ? .48 : fraction);
+}
+
+function previewCell(ctx,step,index,stroke,fill,emphasis=false){
+  const x=(col(index)+.065)*step,y=(row(index)+.065)*step;
+  const size=step*.87;
+  ctx.fillStyle=fill;ctx.fillRect(x,y,size,size);
+  ctx.strokeStyle='#142831';ctx.lineWidth=step*(emphasis ? .10 : .065);
+  ctx.strokeRect(x,y,size,size);
+  ctx.strokeStyle=stroke;ctx.lineWidth=step*(emphasis ? .058 : .035);
+  ctx.strokeRect(x,y,size,size);
+}
+
+function drawBoosterPreview(ctx,step,model,{id,origin,target}){
+  if(!valid(origin)) return;
+  ctx.save();
+  if(id==='hammer'){
+    const eligible=model.canHammer(origin);
+    previewCell(ctx,step,origin,eligible?'#c5f6ff':'#ff9c9c',eligible?'#57c8ee48':'#ed747040',true);
+  }else if(id==='cross'){
+    for(const index of crossCells(origin)){
+      previewCell(ctx,step,index,index===origin?'#fff3bd':'#fbc378','#f0a34744',index===origin);
+    }
+  }else if(id==='glove'){
+    for(const index of [origin-1,origin+1,origin-SIZE,origin+SIZE]){
+      if(model.canSwap(origin,index,true)){
+        previewCell(ctx,step,index,'#8af1bb',index===target?'#62df9670':'#42c98f32',index===target);
+      }
+    }
+    previewCell(ctx,step,origin,'#d4ffdf','#7df6b050',true);
+  }
+  ctx.restore();
+}
+
+function drawBoosterEffect(ctx,step,{id,cells=[]},phase){
+  const boardSize=step*SIZE;
+  ctx.save();
+  ctx.globalAlpha=(1-phase)*.95;
+  ctx.lineCap='round';
+  if(id==='shuffle'){
+    ctx.translate(boardSize/2,boardSize/2);
+    ctx.strokeStyle='#efc2ff';
+    for(let band=0;band<3;band++){
+      ctx.lineWidth=step*(.075-band*.015);
+      const rotation=phase*Math.PI*2+band*.85;
+      ctx.beginPath();
+      ctx.arc(0,0,step*(.55+phase*2.8+band*.34),rotation,rotation+Math.PI*1.36);
+      ctx.stroke();
+    }
+  }else{
+    const [first,second]=cells;
+    const x=(col(first)+.5)*step,y=(row(first)+.5)*step;
+    ctx.translate(x,y);
+    if(id==='hammer'){
+      ctx.strokeStyle='#bdf4ff';ctx.lineWidth=step*.075;
+      ctx.beginPath();ctx.arc(0,0,step*(.15+.66*phase),0,2*Math.PI);ctx.stroke();
+      ctx.fillStyle='#d7f8ff';
+      for(let shard=0;shard<7;shard++){
+        const angle=shard*2*Math.PI/7;
+        const distance=step*(.13+.68*phase);
+        const px=Math.cos(angle)*distance,py=Math.sin(angle)*distance;
+        ctx.beginPath();
+        ctx.moveTo(px,py-step*.05);
+        ctx.lineTo(px+step*.105,py+step*.015);
+        ctx.lineTo(px-step*.03,py+step*.06);
+        ctx.fill();
+      }
+    }else if(id==='cross'){
+      const reach=boardSize*Math.min(1,.08+phase*1.65);
+      ctx.strokeStyle='#ffaf57';ctx.lineWidth=step*.31;
+      ctx.beginPath();
+      ctx.moveTo(-reach,0);ctx.lineTo(reach,0);
+      ctx.moveTo(0,-reach);ctx.lineTo(0,reach);ctx.stroke();
+      ctx.strokeStyle='#fff4b5';ctx.lineWidth=step*.085;ctx.stroke();
+    }else if(id==='glove'){
+      const dx=col(second)-col(first),dy=row(second)-row(first);
+      ctx.rotate(Math.atan2(dy,dx));
+      ctx.strokeStyle='#94ffc9';ctx.lineWidth=step*.065;
+      for(const direction of [-1,1]){
+        ctx.beginPath();ctx.moveTo(0,0);
+        ctx.quadraticCurveTo(step*.5,direction*step*.57,step,0);ctx.stroke();
+        ctx.fillStyle='#e0ffe9';ctx.beginPath();
+        const position=direction===1?phase:1-phase;
+        ctx.arc(step*position,direction*step*1.14*position*(1-position),step*.075,0,2*Math.PI);
+        ctx.fill();
+      }
+    }
+  }
+  ctx.restore();
 }
 
 function drawMoveHint(ctx,step,[a,b]){
