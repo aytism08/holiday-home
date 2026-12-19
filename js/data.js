@@ -16,8 +16,14 @@ const stages = [
   ['fireworks', 'Запустить новогодний салют', 'Light the New Year fireworks', 'С Новым годом! Как хорошо встречать его дома.', 'Happy New Year! It feels so good to celebrate at home.']
 ];
 
+const taskIcons = {
+  tidy:'📦', wall:'🧰', rug:'🧶', fire:'🔥', tree:'🌲', garland:'💡', decor:'🌟',
+  chair:'🪑', gifts:'🎁', mantel:'🕯️', snowman:'⛄', table:'🍽️', feast:'🫖', clock:'🕰️', fireworks:'🎆'
+};
+
 export const TASKS = stages.map(([id, ru, en, speechRu, speechEn, stylesRu, stylesEn]) => ({
   id, cost: 1, label: { ru, en }, speech: { ru: speechRu, en: speechEn },
+  icon: taskIcons[id],
   styles: stylesRu ? { ru: stylesRu, en: stylesEn } : undefined
 }));
 
@@ -78,13 +84,13 @@ export const ECONOMY = { daily: 75, win: 40, hammer: 50, shuffle: 35, initial: 1
 export const TEXT = {
   ru: {
     title:'Новогодний Уют', subtitle:'Собирай звёзды. Украшай дом.', location:'Три в ряд · Гостиная', hero:'Саша',
-    prologueWelcome:'До Нового года всего пара дней, а в новом доме ни ёлки, ни огоньков! Давай превратим эту пустую гостиную в самую уютную новогоднюю сказку.',
-    prologueTidy:'Начнём с коробок. Открой «Задачи» и нажми «Убрать коробки и навести порядок». Первое дело — бесплатно!',
-    prologuePlay:'Отлично, стало просторнее! Дальше — тёплые обои, живой огонь в камине, пушистая ёлка и подарки. Зарабатывай звёзды в „Три в ряд“, чтобы шаг за шагом украсить весь дом!',
-    progress:'Новогодний уют', free:'Бесплатно', locked:'Закрыто', plannerPreview:'Скоро у камина загорится огонь, а рядом появится ёлка.',
+    prologueWelcome:'До Нового года всего пара дней, а в новом доме ни ёлки, ни огоньков! Надо скорее превратить эту пустую гостиную в настоящую новогоднюю сказку.',
+    prologueTidy:'Начнём с коробок. Открой «Задачи» и нажми «Украсить за ★ 1» у первой задачи.',
+    prologuePlay:'Отлично, стало просторнее! Впереди ещё много дел: тёплые обои, огонь в камине, нарядная ёлка и подарки. Пора взяться за дело и собрать звёзды для следующих украшений!',
+    progress:'Новогодний уют:', decorated:'Украшено:', locked:'Закрыто', upgradeAvailable:'Есть улучшение', earn:'Добыть ★', welcomeStar:'Подарок от Саши  ★ +1',
     stars:'Звёзды', coins:'Монеты', tasks:'Задачи', level:'Уровень', ranking:'Рейтинг', daily:'Подарок дня', sound:'Звук',
     goals:'Цели', moves:'Ходы', hammer:'Ледяной молоток', shuffle:'Перемешать', close:'Закрыть', back:'В гостиную',
-    buy:'Украсить за ★ 1', choose:'Выбери стиль', needStar:'Пройди уровень, чтобы получить звезду.', complete:'Дом готов к Новому году!',
+    buy:'Украсить за ★ 1', choose:'Выбери стиль', complete:'Дом готов к Новому году!',
     won:'Уровень пройден!', lost:'Ходы закончились', retry:'Заново', next:'Дальше', double:'Удвоить награду ×2', doubled:'Награда удвоена',
     extra:'+5 ходов', ad:'Реклама', adMissing:'Реклама сейчас недоступна.', insufficient:'Не хватает монет.',
     pickCell:'Выбери фишку для молотка.', reshuffled:'Фишки перемешаны', reward:'Забрать', gifted:'Монеты получены!',
@@ -94,13 +100,13 @@ export const TEXT = {
   },
   en: {
     title:'Holiday Home', subtitle:'Earn stars. Make the house feel like home.', location:'Match 3 · Living room', hero:'Sasha',
-    prologueWelcome:'New Year is just a few days away, and the new house has no tree or lights! Let’s turn this empty living room into the coziest winter wonderland.',
-    prologueTidy:'Let’s start with the boxes. Open Tasks and choose “Unpack and tidy up.” The first task is free!',
-    prologuePlay:'Wonderful, there’s so much more room! Next up are warm wallpaper, a crackling fire, a fluffy tree, and presents. Earn stars in Match 3 and decorate the house one step at a time!',
-    progress:'Holiday Home', free:'Free', locked:'Locked', plannerPreview:'Soon we’ll have a fire crackling and a tree beside it.',
+    prologueWelcome:'New Year is just a few days away, and the new house has no tree or lights! Let’s turn this empty living room into a real holiday wonderland.',
+    prologueTidy:'Let’s start with the boxes. Open Tasks and choose “Decorate for ★ 1” on the first task.',
+    prologuePlay:'There’s so much more room now! We still have warm wallpaper, a crackling fire, a festive tree, and presents to look forward to. Let’s get to work and earn some stars for the next decorations!',
+    progress:'Holiday Home:', decorated:'Decorated:', locked:'Locked', upgradeAvailable:'Upgrade ready', earn:'Earn ★', welcomeStar:'A gift from Sasha  ★ +1',
     stars:'Stars', coins:'Coins', tasks:'Tasks', level:'Level', ranking:'Leaderboard', daily:'Daily gift', sound:'Sound',
     goals:'Goals', moves:'Moves', hammer:'Ice hammer', shuffle:'Shuffle', close:'Close', back:'Living room',
-    buy:'Decorate for ★ 1', choose:'Choose a style', needStar:'Beat a level to earn a star.', complete:'The house is ready for New Year!',
+    buy:'Decorate for ★ 1', choose:'Choose a style', complete:'The house is ready for New Year!',
     won:'Level complete!', lost:'Out of moves', retry:'Try again', next:'Continue', double:'Double reward ×2', doubled:'Reward doubled',
     extra:'+5 moves', ad:'Ad', adMissing:'An ad is unavailable right now.', insufficient:'You need more coins.',
     pickCell:'Choose a tile for the hammer.', reshuffled:'Tiles shuffled', reward:'Claim', gifted:'Coins collected!',

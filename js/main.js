@@ -10,7 +10,7 @@ const audio = createAudio();
 const $ = id => document.getElementById(id);
 const ui = Object.fromEntries([
   'topbar','room','game','stars','coins','ranking','daily','language','sound','room-art','room-fx','room-hotspots',
-  'speech','speech-text','avatar','speech-close','speech-next','tasks','task-count','play','play-level','board','combo','objectives',
+  'speech','speech-text','avatar','speech-close','speech-next','tasks','task-badge','play','play-level','board','combo','objectives',
   'moves','level-title','back','hammer','shuffle','modal','modal-title','modal-content','modal-actions','modal-close',
   'modal-mark','toast','progress-label','room-progress'
 ].map(id=>[id,$(id)]));
@@ -28,8 +28,10 @@ function restore(saved) {
   }
   const hasDecor=Object.keys(decor).length>0;
   const prologue=hasDecor ? (source.prologue==='play'?'play':'done') : (source.prologue==='tidy'?'tidy':'welcome');
+  // Older saves could stop here before the free cleanup, with no star to spend.
+  const stars=Math.max(integer(source.stars),prologue==='tidy'?1:0);
   return {
-    level:integer(source.level,1,1),stars:integer(source.stars),coins:integer(source.coins,ECONOMY.initial),
+    level:integer(source.level,1,1),stars,coins:integer(source.coins,ECONOMY.initial),
     score:integer(source.score),lastGift:integer(source.lastGift),prologue,
     muted:Boolean(source.muted),language:Object.hasOwn(TEXT,source.language)?source.language:undefined,decor
   };
@@ -76,21 +78,22 @@ function spent(amount){
   state.coins-=amount;save();header();return true;
 }
 function dailyRemaining(){return Math.max(0,ECONOMY.day-(Date.now()-state.lastGift));}
+function progressText(key,completed){return t(key)+' '+number(completed)+' / '+TASKS.length;}
 function header() {
   const completed=Object.keys(state.decor).length;
+  const canDecorate=state.stars>=1 && completed<TASKS.length;
   ui.stars.textContent='★ '+number(state.stars);
   ui.stars.setAttribute('aria-label',t('stars')+' '+state.stars);
   ui.coins.textContent='◉ '+number(state.coins);
   ui.coins.setAttribute('aria-label',t('coins')+' '+state.coins);
   ui.daily.classList.toggle('ready',!dailyRemaining());
-  ui['task-count'].textContent='★ '+number(state.stars);
-  ui['progress-label'].textContent=t('progress')+'\u00a0· '+number(completed)+' / '+TASKS.length;
+  ui['task-badge'].hidden=!canDecorate;
+  ui['progress-label'].textContent=progressText('progress',completed);
   ui['room-progress'].max=TASKS.length;
   ui['room-progress'].value=completed;
   ui.tasks.disabled=!ready || state.prologue==='welcome';
   ui.play.disabled=!ready || state.prologue==='welcome' || state.prologue==='tidy';
-  ui.tasks.classList.toggle('inviting', !ui.tasks.disabled && completed<TASKS.length &&
-    (state.stars>0 || state.prologue==='tidy'));
+  ui.tasks.classList.toggle('inviting',canDecorate && !ui.tasks.disabled);
   ui.play.classList.toggle('inviting',state.prologue==='play');
   ui['play-level'].textContent=t('level')+' '+number(state.level);
   ui.sound.textContent=state.muted?'♩':'♪';
@@ -349,56 +352,77 @@ function updateGiftCountdown(){
 }
 
 function purchase(task,style,purchased=false){
-  const free=task.id==='tidy' && state.prologue==='tidy';
+  const guiding=task.id==='tidy' && state.prologue==='tidy';
   if(!purchased){
-    if(TASKS[Object.keys(state.decor).length]!==task || (!free && state.stars<task.cost)) return;
-    if(!free) state.stars-=task.cost;
+    if(TASKS[Object.keys(state.decor).length]!==task || state.stars<task.cost) return;
+    state.stars-=task.cost;
   }
   state.decor[task.id]=style;
-  if(free) state.prologue='play';
+  if(guiding) state.prologue='play';
   save();header();paintRoom();room.celebrate(task.id);
-  if(free){audio.unlock();audio.playChime();}
+  if(guiding){audio.unlock();audio.playChime();}
   else audio.playReward();
   close();
-  if(!purchased) say(free?null:task.id);
-  if(free) focusGuide();
+  if(!purchased) say(guiding?null:task.id);
+  if(guiding) focusGuide();
 }
 
 function renderPlanner(){
   const index=Object.keys(state.decor).length;
-  const upcoming=TASKS.slice(index,index+3);
-  if(!upcoming.length){modalText(t('complete'));return;}
+  const progressCard=document.createElement('div');
+  const caption=document.createElement('label');
+  const progress=document.createElement('progress');
+  progressCard.className='room-progress planner-progress';
+  progress.id='planner-progress';
+  progress.max=TASKS.length;
+  progress.value=index;
+  caption.setAttribute('for',progress.id);
+  caption.textContent=progressText('decorated',index);
+  progressCard.append(caption,progress);
+  ui['modal-content'].append(progressCard);
+  const upcoming=TASKS.slice(index,index+4);
+  if(!upcoming.length){
+    const message=document.createElement('p');
+    message.textContent=t('complete');
+    ui['modal-content'].append(message);
+    return;
+  }
   const list=document.createElement('ol');
   list.className='task-list';
   list.start=index+1;
   upcoming.forEach((task,offset)=>{
     const item=document.createElement('li');
-    const locked=offset>0;
-    const row=document.createElement(locked?'div':'button');
+    const icon=document.createElement('span');
     const label=document.createElement('span');
-    const badge=document.createElement('span');
+    const locked=offset>0;
+    item.className=locked?'task-row locked':'task-row current';
+    icon.className='task-icon';
+    icon.setAttribute('aria-hidden','true');
+    icon.textContent=task.icon;
     label.textContent=task.label[language];
-    row.className=locked?'task-row locked':'task-row';
-    if(locked) badge.textContent='🔒 '+t('locked');
-    else{
-      const free=task.id==='tidy' && state.prologue==='tidy';
-      badge.textContent=free?t('free'):'★ '+number(task.cost);
-      row.type='button';
-      row.disabled=!free && state.stars<task.cost;
-      row.addEventListener('click',()=>task.styles?open({kind:'style',task,choice:1}):purchase(task,1));
-      if(row.disabled) button(t('needStar'),enterLevel,{primary:true});
+    item.append(icon,label);
+    if(locked){
+      const status=document.createElement('span');
+      status.className='task-lock';
+      status.textContent='🔒 '+t('locked');
+      item.append(status);
     }
-    row.append(label,badge);
-    item.append(row);
+    else{
+      const action=document.createElement('button');
+      const canBuy=state.stars>=task.cost;
+      action.type='button';
+      action.className='primary task-action';
+      action.textContent=t(canBuy?'buy':'earn');
+      action.addEventListener('click',()=>{
+        if(!canBuy) enterLevel();
+        else if(task.styles) open({kind:'style',task,choice:1});
+        else purchase(task,1);
+      });
+      item.append(action);
+    }
     list.append(item);
   });
   ui['modal-content'].append(list);
-  if(index<3){
-    const preview=document.createElement('p');
-    preview.className='task-preview';
-    preview.textContent=t('plannerPreview');
-    ui['modal-content'].append(preview);
-  }
 }
 
 async function advert(action,rewarded=true){
@@ -511,8 +535,11 @@ ui.language.addEventListener('click',()=>{
 ui.sound.addEventListener('click',()=>{state.muted=audio.toggleMute();save();header();});
 ui['speech-next'].addEventListener('click',()=>{
   if(state.prologue!=='welcome') return;
+  const gift=state.stars===0;
+  if(gift) state.stars=1;
   state.prologue='tidy';
   save();header();say(null);focusGuide();
+  if(gift) toast(t('welcomeStar'));
 });
 ui['speech-close'].addEventListener('click',()=>say(null));
 ui['modal-close'].addEventListener('click',dismiss);
@@ -528,6 +555,7 @@ async function start(){
   ui.play.disabled=ui.tasks.disabled=ui.daily.disabled=ui.ranking.disabled=ui.sound.disabled=ui.language.disabled=true;
   const [saved]=await Promise.all([platform.loadData(SAVE_KEY),preloadAssets()]);
   state=restore(saved);
+  if(state.prologue==='tidy' && saved?.stars!==state.stars) save();
   const lang=platform.getLang();
   language=state.language ?? (Object.hasOwn(TEXT,lang)?lang:'en');
   audio.setMuted(state.muted);

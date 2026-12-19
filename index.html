@@ -46,7 +46,10 @@
         <button class="icon close-speech" id="speech-close" aria-label="Закрыть">×</button>
       </aside>
       <footer class="room-actions">
-        <button class="task-button" id="tasks"><span class="action-icon" aria-hidden="true">✦</span><span><b data-text="tasks"></b><small id="task-count"></small></span></button>
+        <button class="task-button" id="tasks">
+          <span class="action-icon" aria-hidden="true">✦</span>
+          <span><b data-text="tasks"></b><small class="task-badge" id="task-badge" data-text="upgradeAvailable" hidden></small></span>
+        </button>
         <button class="primary play" id="play"><span>▶</span><b id="play-level"></b></button>
       </footer>
     </section>

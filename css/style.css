@@ -49,7 +49,7 @@ h1{font-size:clamp(1.78rem,6vw,4.7rem);line-height:.99;letter-spacing:-.035em}
 .primary{background:linear-gradient(#f8dda1,#dfab59);border-color:#ffe3a6;color:#32220f}
 .play{min-width:clamp(8.1rem,39vw,14rem)}
 .task-button{background:#1a3138;border-color:#8c825f;text-align:left}
-.task-button small{display:block;color:#dbccaa;font-weight:600;font-size:.71em}
+.task-badge{display:block;width:fit-content;margin-top:.18rem;padding:.1rem .36rem;border:1px solid #e9be7377;border-radius:1rem;background:#f5c8821e;color:#ffe1a4;font-size:.68em;font-weight:750}
 .task-button.inviting,.play.inviting{outline:2px solid #efbd72;outline-offset:2px;animation:invite 2.4s ease-in-out infinite}
 @keyframes invite{50%{outline-offset:5px;outline-color:#efbd7255}}
 .action-icon{color:var(--gold);font-size:1.35rem}
@@ -79,13 +79,14 @@ dialog h2{font-size:clamp(1.3rem,4.8vw,2rem);margin-bottom:.45rem}
 #modal-content{color:var(--muted);font-size:clamp(.8rem,2.8vw,1rem);line-height:1.5}
 .modal-actions{display:flex;justify-content:center;gap:.42rem;flex-wrap:wrap;margin-top:.73rem}
 .modal-actions button{padding:.46rem .7rem;min-height:2.25rem}
+.planner-progress{width:100%;justify-items:stretch;margin:.35rem 0 .55rem;padding:.42rem .65rem;text-align:start}
 .task-list{display:grid;gap:.32rem;list-style:none;padding:0;margin:.25rem 0;text-align:start}
-.task-row{display:flex;align-items:center;justify-content:space-between;gap:.55rem;width:100%;min-height:2.1rem;padding:.36rem .56rem;border:1px solid var(--line);border-radius:.6rem;font-size:clamp(.7rem,2.55vw,.87rem);line-height:1.25}
-.task-row span:last-child{flex:none;font-size:.82em}
-button.task-row{text-align:start;background:#385052;color:var(--cream);border-color:#c39c62}
-button.task-row span:last-child{color:var(--gold)}
+.task-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:clamp(.28rem,1.5vw,.55rem);min-height:2.25rem;padding:.32rem .5rem;border:1px solid var(--line);border-radius:.6rem;font-size:clamp(.7rem,2.55vw,.87rem);line-height:1.25}
+.task-icon{display:grid;place-items:center;width:clamp(1.45rem,5.5vw,1.85rem);aspect-ratio:1;border-radius:.43rem;background:#afcbd016;font-size:1.04rem}
+.task-row.current{background:#334b4c;color:var(--cream);border-color:#c39c62;font-weight:750}
+.task-action{min-height:2.05rem;padding:.32rem .48rem;font-size:clamp(.68rem,2.35vw,.81rem);white-space:nowrap}
 .task-row.locked{background:#172731}
-.task-preview{margin-top:.4rem;font-size:.79em}
+.task-lock{color:#c7ccbb;font-size:.8em;white-space:nowrap}
 #modal[data-kind="tasks"] .modal-actions:empty{display:none}
 .style-options{display:grid;grid-template-columns:repeat(3,1fr);gap:.4rem;margin-top:.5rem}
 .style-option{padding:.25rem;font-size:.73rem}
@@ -97,7 +98,7 @@ button.task-row span:last-child{color:var(--gold)}
 @media(orientation:landscape){
   .game{grid-template-columns:minmax(9rem,17rem) minmax(0,min(68vw,90dvh));grid-template-rows:minmax(0,1fr);justify-content:center;column-gap:clamp(.65rem,3vw,2rem);padding-inline:.75rem}
   .board-wrap{grid-column:2;grid-row:1;width:100%}
-  .game-sidebar{grid-column:1;grid-row:1;display:flex;flex-direction:column;gap:.5rem;width:100%}
+  .game-sidebar{grid-column:1;grid-row:1;align-self:center;display:flex;flex-direction:column;gap:.5rem;width:100%}
   .game-panel{grid-template-columns:1fr}
   .moves-card{display:flex;align-items:center;justify-content:center;gap:.45rem}
   .boosters{flex-wrap:wrap}
