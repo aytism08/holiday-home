@@ -40,6 +40,22 @@ test('an invalid swap restores the board without spending a move', () => {
   assert.deepEqual(game.board,before);
 });
 
+test('first-move hint prefers the target color and falls back to a valid match', () => {
+  for (const [seed,clearsTarget] of [[1,true],[7,false]]) {
+    const game = new Match3(generateLevel(1),seeded(seed));
+    const initialBoard = structuredClone(game.board);
+    const hint = findMove(game.board,1);
+    assert.deepEqual(game.board,initialBoard);
+    if(clearsTarget) assert.notDeepEqual(hint,findMove(game.board));
+    else assert.deepEqual(hint,findMove(game.board));
+    const move = game.move(...hint);
+    assert.equal(move.next().value.type,'swap');
+    assert.equal(move.next().value.type,'clear');
+    assert.equal(findMatches(game.board).some(({cells})=>game.board[cells.values().next().value].color===1),clearsTarget);
+    assert.equal(game.moves,19);
+  }
+});
+
 test('line, cross and five-in-a-row produce their respective specials', () => {
   for (const [special,cells,anchor] of [
     ['row',[24,25,26,27],25], ['column',[9,17,25,33],17],

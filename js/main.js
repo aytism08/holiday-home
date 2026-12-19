@@ -3,7 +3,7 @@ import { createAudio } from './audio.js';
 import { preloadAssets, drawAsset, drawIce, drawOrnament } from './assets.js';
 import { generateLevel, TASKS, TEXT, ECONOMY, SNOWFLAKE } from './data.js';
 import { createRoom } from './room.js';
-import { Match3, renderBoard, SIZE } from './match3.js';
+import { Match3, findMove, renderBoard, SIZE } from './match3.js';
 
 const platform = createPlatform({ namespace:'holiday_home',leaderboard:'holiday_home' });
 const audio = createAudio();
@@ -13,12 +13,12 @@ const ui = Object.fromEntries([
   'intro','intro-art','intro-text','intro-count','intro-next','intro-skip',
   'speech','speech-text','avatar','speech-close','tasks','task-badge','task-hint','play','play-level','board','combo','objectives',
   'moves','moves-card','level-title','back','hammer','shuffle','hammer-cost','shuffle-cost','modal','modal-title','modal-content','modal-actions','modal-close',
-  'modal-mark','toast','progress-label','room-progress'
+  'modal-mark','toast','progress-label','room-progress','first-match-hint','first-match-coordinates'
 ].map(id=>[id,$(id)]));
 
 const SAVE_KEY='progress';
 const GUIDE={tidy:'prologueTidy',play:'prologuePlay'};
-const initial = { level:1, stars:0, snowflakes:ECONOMY.initial, decor:{}, lastGift:0, score:0, introSeen:false, prologue:'welcome', muted:false };
+const initial = { level:1, stars:0, snowflakes:ECONOMY.initial, decor:{}, lastGift:0, score:0, introSeen:false, firstMatchSeen:false, prologue:'welcome', muted:false };
 const integer = (value,fallback=0,min=0) => Number.isSafeInteger(value) && value>=min?value:fallback;
 function restore(saved) {
   const source=saved ?? {};
@@ -34,7 +34,7 @@ function restore(saved) {
   const stars=Math.max(integer(source.stars),prologue==='tidy'?1:0);
   return {
     level:integer(source.level,1,1),stars,snowflakes:integer(source.snowflakes,integer(source.coins,ECONOMY.initial)),
-    score:integer(source.score),lastGift:integer(source.lastGift),introSeen,prologue,
+    score:integer(source.score),lastGift:integer(source.lastGift),introSeen,prologue,firstMatchSeen:source.firstMatchSeen===true,
     muted:Boolean(source.muted),language:Object.hasOwn(TEXT,source.language)?source.language:undefined,decor
   };
 }
@@ -44,6 +44,7 @@ let language='ru';
 let introIndex=0;
 const t = key => TEXT[language]?.[key] ?? TEXT.ru[key] ?? '';
 let model, screen='room', modal, speaker, animation, frame, elapsed=0, boardPx=0, boardRatio=1;
+let guidedMove=null;
 let selected=-1, cursor=-1, pressed=null, hammer=false, finished=false, doubled=false, extraUsed=false;
 let activeFocus = !document.hidden && document.hasFocus();
 let ad=false, ready=false, raf=0, last=0, clock=0, toastTimer, generation=0, dailyRefresh=0, dirty=true;
@@ -180,7 +181,9 @@ function tick(now){
       dirty=true;
     }
     if(dirty && boardPx){
-      renderBoard(ui.board.getContext('2d'),boardPx,model,{selected,cursor,frame,fraction:frame?Math.min(1,elapsed/frame.duration):0});
+      renderBoard(ui.board.getContext('2d'),boardPx,model,{
+        selected,cursor,frame,fraction:frame?Math.min(1,elapsed/frame.duration):0,hint:animation?null:guidedMove
+      });
       dirty=false;
     }
   }
@@ -209,6 +212,16 @@ function setScreen(next){
   else resizeBoard();
   syncFocus();
 }
+function setGuidedMove(move){
+  guidedMove=move;
+  ui['first-match-hint'].hidden=!move;
+  ui['first-match-coordinates'].hidden=!move;
+  if(move){
+    const [from,to]=move.map(index=>number(Math.floor(index/SIZE)+1)+', '+number(index%SIZE+1));
+    ui['first-match-coordinates'].textContent=t('firstMatchSwap').replace('{from}',from).replace('{to}',to);
+    ui.board.setAttribute('aria-describedby','first-match-hint first-match-coordinates');
+  }else ui.board.removeAttribute('aria-describedby');
+}
 function enterLevel(){
   if(state.prologue==='welcome' || state.prologue==='tidy') return;
   if(state.prologue==='play'){
@@ -219,12 +232,15 @@ function enterLevel(){
   generation++;
   model=new Match3(generateLevel(state.level));
   model.level=state.level;
+  const targetColor=Number(Object.keys(model.colors)[0]);
+  setGuidedMove(model.level===1 && !state.firstMatchSeen?findMove(model.board,targetColor):null);
   selected=cursor=-1;pressed=null;hammer=false;finished=false;doubled=false;extraUsed=false;
   animation=frame=null; ui.combo.textContent='';
   close(); setScreen('game'); gameHud();dirty=true;
 }
 function leaveLevel(){
   generation++;model=animation=frame=null;
+  setGuidedMove(null);
   close();setScreen('room');
 }
 function iconFor(draw, label){
@@ -260,8 +276,8 @@ function gameHud(){
     return item;
   }));
   ui.hammer.setAttribute('aria-pressed',String(hammer));
-  ui.hammer.disabled=Boolean(animation)||finished;
-  ui.shuffle.disabled=Boolean(animation)||finished;
+  ui.hammer.disabled=Boolean(animation||guidedMove)||finished;
+  ui.shuffle.disabled=Boolean(animation||guidedMove)||finished;
 }
 function playAnimation(sequence){
   animation=sequence;selected=-1;
@@ -271,12 +287,17 @@ function nextAnimation(){
   const next=animation.next();
   elapsed=0;
   if(next.done){
+    if(guidedMove && state.firstMatchSeen) setGuidedMove(null);
     animation=frame=null;ui.combo.textContent='';gameHud();checkOutcome();return;
   }
   frame=next.value;
   if(reduced) frame.duration=1;
   if(frame.type==='swap') audio.playSwap();
   if(frame.type==='clear'){
+    if(guidedMove && !state.firstMatchSeen){
+      state.firstMatchSeen=true;
+      save();
+    }
     audio.playMatch(frame.combo);
     if(frame.exploded) audio.playExplosion();
     if(frame.combo>1) ui.combo.textContent='×'+frame.combo;
@@ -298,8 +319,12 @@ function checkOutcome(){
   }
 }
 function canPlay(){return gameplayAllowed() && !animation && !!model;}
+function swapTiles(from,to){
+  if(guidedMove && (!guidedMove.includes(from) || !guidedMove.includes(to))) return;
+  playAnimation(model.move(from,to));
+}
 function hit(index){
-  if(!canPlay() || index<0) return;
+  if(!canPlay() || index<0 || (guidedMove && !guidedMove.includes(index))) return;
   if(hammer){
     if(model.board[index]?.drop && !model.ice[index]) return;
     if(!spent(ECONOMY.hammer)) return;
@@ -307,7 +332,7 @@ function hit(index){
   }
   if(selected===index){selected=-1;}
   else if(selected>=0 && Math.abs(index%SIZE-selected%SIZE)+Math.abs(Math.floor(index/SIZE)-Math.floor(selected/SIZE))===1){
-    playAnimation(model.move(selected,index));
+    swapTiles(selected,index);
   }else selected=index;
   dirty=true;
 }
@@ -332,7 +357,7 @@ ui.board.addEventListener('pointerup',event=>{
     const horizontal=Math.abs(dx)>Math.abs(dy);
     const nextX=index%SIZE+(horizontal?Math.sign(dx):0);
     const nextY=Math.floor(index/SIZE)+(horizontal?0:Math.sign(dy));
-    if(nextX>=0&&nextX<SIZE&&nextY>=0&&nextY<SIZE) playAnimation(model.move(index,nextY*SIZE+nextX));
+    if(nextX>=0&&nextX<SIZE&&nextY>=0&&nextY<SIZE) swapTiles(index,nextY*SIZE+nextX);
   }else hit(index);
 });
 ui.board.addEventListener('keydown',event=>{
@@ -341,7 +366,7 @@ ui.board.addEventListener('keydown',event=>{
   if(!delta && event.key!=='Enter' && event.key!==' ') return;
   event.preventDefault();
   if(!canPlay()) return;
-  if(cursor<0) cursor=0;
+  if(cursor<0) cursor=guidedMove?.[0] ?? 0;
   if(delta){
     const x=Math.max(0,Math.min(7,cursor%SIZE+delta[0]));
     const y=Math.max(0,Math.min(7,Math.floor(cursor/SIZE)+delta[1]));
@@ -351,13 +376,13 @@ ui.board.addEventListener('keydown',event=>{
 });
 ui.board.addEventListener('blur',()=>{cursor=-1;dirty=true;});
 ui.hammer.addEventListener('click',()=>{
-  if(!canPlay()) return;
+  if(!canPlay() || guidedMove) return;
   if(!hammer && state.snowflakes<ECONOMY.hammer){toast(t('insufficient'));return;}
   hammer=!hammer;selected=-1;gameHud();dirty=true;
   if(hammer) toast(t('pickCell'));
 });
 ui.shuffle.addEventListener('click',()=>{
-  if(!canPlay() || !spent(ECONOMY.shuffle)) return;
+  if(!canPlay() || guidedMove || !spent(ECONOMY.shuffle)) return;
   hammer=false;
   playAnimation((function*(){model.reshuffle();yield {type:'shuffle',duration:260};})());
 });

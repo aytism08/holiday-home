@@ -39,20 +39,26 @@ export function findMatches(board) {
   return groups;
 }
 
-export function findMove(board) {
+export function findMove(board, preferredColor=0) {
+  let fallback=null;
   for (let a=0;a<CELLS;a++) {
     if (!board[a] || board[a].drop) continue;
     for (const b of [a+1,a+SIZE]) {
       if (!adjacent(a,b) || !board[b] || board[b].drop) continue;
-      if (board[a].special || board[b].special) return [a,b];
+      if (board[a].special || board[b].special) {
+        if(!preferredColor) return [a,b];
+        fallback ??= [a,b];
+      }
       if (board[a].color===board[b].color) continue;
       swap(board,a,b);
-      const matched=findMatches(board).length>0;
+      const groups=findMatches(board);
+      const preferred=preferredColor && groups.some(({cells})=>colorAt(board,cells.values().next().value)===preferredColor);
       swap(board,a,b);
-      if (matched) return [a,b];
+      if(preferred || (!preferredColor && groups.length)) return [a,b];
+      if(groups.length) fallback ??= [a,b];
     }
   }
-  return null;
+  return fallback;
 }
 
 export class Match3 {
@@ -249,7 +255,7 @@ function tileArtwork(ctx,tile,x,y,size) {
   ctx.stroke();
 }
 
-export function renderBoard(ctx, size, model, {selected=-1, cursor=-1, frame, fraction=0} = {}) {
+export function renderBoard(ctx, size, model, {selected=-1, cursor=-1, frame, fraction=0, hint} = {}) {
   const step=size/SIZE;
   ctx.clearRect(0,0,size,size);
   for(let i=0;i<CELLS;i++){
@@ -285,4 +291,32 @@ export function renderBoard(ctx, size, model, {selected=-1, cursor=-1, frame, fr
     }
   }
   ctx.globalAlpha=1;
+  if(hint) drawMoveHint(ctx,step,hint);
+}
+
+function drawMoveHint(ctx,step,[a,b]){
+  ctx.save();
+  for(const index of [a,b]){
+    const x=(col(index)+.07)*step,y=(row(index)+.07)*step;
+    ctx.lineWidth=step*.12;
+    ctx.strokeStyle='#4f341e';
+    ctx.strokeRect(x,y,step*.86,step*.86);
+    ctx.lineWidth=step*.065;
+    ctx.strokeStyle='#ffe590';
+    ctx.strokeRect(x,y,step*.86,step*.86);
+  }
+  ctx.translate((col(a)+col(b)+1)*step/2,(row(a)+row(b)+1)*step/2);
+  if(col(a)===col(b)) ctx.rotate(Math.PI/2);
+  ctx.fillStyle='#ffe590';
+  ctx.beginPath();ctx.arc(0,0,step*.2,0,Math.PI*2);ctx.fill();
+  ctx.strokeStyle='#5b391c';
+  ctx.lineWidth=step*.035;
+  ctx.lineCap='round';
+  ctx.lineJoin='round';
+  ctx.beginPath();
+  ctx.moveTo(-step*.064,-step*.056);ctx.lineTo(-step*.128,0);ctx.lineTo(-step*.064,step*.056);
+  ctx.moveTo(-step*.128,0);ctx.lineTo(step*.128,0);
+  ctx.moveTo(step*.064,-step*.056);ctx.lineTo(step*.128,0);ctx.lineTo(step*.064,step*.056);
+  ctx.stroke();
+  ctx.restore();
 }

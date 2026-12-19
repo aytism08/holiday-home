@@ -62,6 +62,7 @@
             <span data-text="moves"></span>
             <b id="moves" aria-live="polite" aria-atomic="true"></b>
           </div>
+          <p class="battle-hint" id="first-match-hint" data-text="firstMatchHint" role="status" hidden></p>
         </div>
         <div class="boosters">
           <button id="hammer" class="booster">
@@ -78,6 +79,7 @@
       </aside>
       <div class="board-wrap">
         <div class="board-frame"><canvas id="board" tabindex="0"></canvas></div>
+        <span class="visually-hidden" id="first-match-coordinates" hidden></span>
         <div id="combo" aria-live="polite"></div>
       </div>
     </section>
