@@ -22,6 +22,12 @@ const ui = Object.fromEntries([
 
 const SAVE_KEY='progress';
 const BOARD_CENTER=Math.floor((SIZE-1)/2)*(SIZE+1);
+const BOOSTER_GUIDES={
+  hammer:{hint:'pickHammer',cells:[4],symbol:'⚒'},
+  cross:{hint:'pickCross',cells:[1,3,4,5,7],symbol:'✚'},
+  glove:{hint:'pickGlove',cells:[4,5],symbol:'⇄'},
+  shuffle:{hint:'pickShuffle',cells:[0,1,2,3,4,5,6,7,8],symbol:'⤨'}
+};
 const initial = { level:1, stars:0, snowflakes:ECONOMY.initial, decor:{}, lastGift:0, score:0, introSeen:false, firstMatchSeen:false, friendsScene:null, finalePending:false, prologue:'welcome', muted:false };
 const integer = (value,fallback=0,min=0) => Number.isSafeInteger(value) && value>=min?value:fallback;
 function restore(saved) {
@@ -41,6 +47,7 @@ function restore(saved) {
   return {
     level:integer(source.level,1,1),stars,snowflakes:integer(source.snowflakes,integer(source.coins,ECONOMY.initial)),
     boosters:Object.fromEntries(Object.keys(BOOSTERS).map(id=>[id,integer(source.boosters?.[id],1)])),
+    boosterGuides:Object.fromEntries(Object.keys(BOOSTERS).filter(id=>source.boosterGuides?.[id]===true).map(id=>[id,true])),
     score:integer(source.score),lastGift:integer(source.lastGift),introSeen,prologue,firstMatchSeen:source.firstMatchSeen===true,
     friendsScene,
     finalePending:source.finalePending===true && Object.hasOwn(decor,'fireworks'),
@@ -511,7 +518,7 @@ ui.board.addEventListener('keydown',event=>{
   dirty=true;
 });
 ui.board.addEventListener('blur',()=>{cursor=-1;dirty=true;});
-for(const id of Object.keys(BOOSTERS)) ui[id].addEventListener('click',()=>{
+function activateBooster(id){
   if(!canPlay() || guidedMove) return;
   audio.unlock();
   activeBooster=activeBooster===id?null:id;
@@ -526,9 +533,15 @@ for(const id of Object.keys(BOOSTERS)) ui[id].addEventListener('click',()=>{
     gameHud();
     if(activeBooster){
       ui.board.focus({preventScroll:true});
-      toast(t(({hammer:'pickHammer',cross:'pickCross',glove:'pickGlove'})[id]));
+      toast(t(BOOSTER_GUIDES[id].hint));
     }
   }
+}
+
+for(const id of Object.keys(BOOSTERS)) ui[id].addEventListener('click',()=>{
+  if(!canPlay() || guidedMove) return;
+  if(!state.boosterGuides[id]) open({kind:'booster-guide',id});
+  else activateBooster(id);
 });
 
 function open(view){
@@ -537,6 +550,7 @@ function open(view){
   renderModal();
   if(!ui.modal.open) ui.modal.showModal();
   if(view.kind==='tasks') ui['modal-content'].querySelector('button:not(:disabled)')?.focus();
+  if(view.kind==='booster-guide') ui['modal-actions'].querySelector('.primary')?.focus();
   syncFocus();
 }
 function close(){
@@ -701,6 +715,35 @@ function acquireBooster(id,price){
   save();header();gameHud();audio.playReward();close();
 }
 
+function renderBoosterGuide(id){
+  const guide=BOOSTER_GUIDES[id];
+  const demo=document.createElement('div');
+  const instruction=document.createElement('p');
+  const refill=document.createElement('p');
+  demo.className='booster-demo';
+  demo.dataset.booster=id;
+  demo.setAttribute('aria-hidden','true');
+  for(let index=0;index<9;index++){
+    const tile=document.createElement('span');
+    tile.classList.toggle('lit',guide.cells.includes(index));
+    if(index===4) tile.textContent=guide.symbol;
+    demo.append(tile);
+  }
+  instruction.textContent=t(guide.hint);
+  refill.className='booster-refill-note';
+  refill.textContent=snowflakePrice('boosterRefill',BOOSTERS[id]);
+  ui['modal-content'].append(demo,instruction,refill);
+
+  const action=!state.boosters[id]?'boosterRestock':id==='shuffle'?'boosterMix':'boosterTry';
+  button(t(action),()=>{
+    if(modal?.kind!=='booster-guide' || modal.id!==id) return;
+    state.boosterGuides[id]=true;
+    save();
+    close();
+    activateBooster(id);
+  },{primary:true});
+}
+
 function grantExtraMoves(price=0){
   if(extraUsed || state.snowflakes<price) return;
   if(price){
@@ -718,11 +761,14 @@ function renderModal(){
   ui['modal-content'].replaceChildren();
   ui['modal-actions'].replaceChildren();
   ui['modal-close'].disabled=ad;
-  ui['modal-mark'].textContent=({tasks:'▤',style:'✎',win:'★',loss:'❄',daily:'🎁',ranking:'🏆',exit:'⌂',booster:'✦'})[kind];
-  ui['modal-title'].textContent=t(kind==='booster'?view.id:({tasks:'tasks',style:'choose',win:'won',loss:'lost',daily:'daily',ranking:'ranking',exit:'exit'})[kind]);
+  const boosterView=kind==='booster'||kind==='booster-guide';
+  ui['modal-mark'].textContent=boosterView?BOOSTER_GUIDES[view.id].symbol:
+    ({tasks:'▤',style:'✎',win:'★',loss:'❄',daily:'🎁',ranking:'🏆',exit:'⌂'})[kind];
+  ui['modal-title'].textContent=t(boosterView?view.id:({tasks:'tasks',style:'choose',win:'won',loss:'lost',daily:'daily',ranking:'ranking',exit:'exit'})[kind]);
   if(ad){modalText(t('ad')+'…');return;}
 
   if(kind==='tasks') renderPlanner();
+  if(kind==='booster-guide') renderBoosterGuide(view.id);
   if(kind==='style'){
     modalText(view.task.label[language]);
     const options=document.createElement('div');options.className='style-options';
