@@ -78,7 +78,10 @@ export const ECONOMY = { daily: 75, win: 40, hammer: 50, shuffle: 35, initial: 1
 export const TEXT = {
   ru: {
     title:'Новогодний Уют', subtitle:'Собирай звёзды. Украшай дом.', location:'Три в ряд · Гостиная', hero:'Саша',
-    intro:'Фух, наконец-то переехал в новый дом! Но до Нового года всего пара дней, а кругом коробки и холод... Надо срочно навести уют!',
+    prologueWelcome:'До Нового года всего пара дней, а в новом доме ни ёлки, ни огоньков! Давай превратим эту пустую гостиную в самую уютную новогоднюю сказку.',
+    prologueTidy:'Начнём с коробок. Открой «Задачи» и нажми «Убрать коробки и навести порядок». Первое дело — бесплатно!',
+    prologuePlay:'Отлично, стало просторнее! Дальше — тёплые обои, живой огонь в камине, пушистая ёлка и подарки. Зарабатывай звёзды в „Три в ряд“, чтобы шаг за шагом украсить весь дом!',
+    progress:'Новогодний уют', free:'Бесплатно', locked:'Закрыто', plannerPreview:'Скоро у камина загорится огонь, а рядом появится ёлка.',
     stars:'Звёзды', coins:'Монеты', tasks:'Задачи', level:'Уровень', ranking:'Рейтинг', daily:'Подарок дня', sound:'Звук',
     goals:'Цели', moves:'Ходы', hammer:'Ледяной молоток', shuffle:'Перемешать', close:'Закрыть', back:'В гостиную',
     buy:'Украсить за ★ 1', choose:'Выбери стиль', needStar:'Пройди уровень, чтобы получить звезду.', complete:'Дом готов к Новому году!',
@@ -91,7 +94,10 @@ export const TEXT = {
   },
   en: {
     title:'Holiday Home', subtitle:'Earn stars. Make the house feel like home.', location:'Match 3 · Living room', hero:'Sasha',
-    intro:'Phew, I finally moved into my new home! New Year is just a few days away, though, and it’s all boxes and cold… Let’s make it cozy!',
+    prologueWelcome:'New Year is just a few days away, and the new house has no tree or lights! Let’s turn this empty living room into the coziest winter wonderland.',
+    prologueTidy:'Let’s start with the boxes. Open Tasks and choose “Unpack and tidy up.” The first task is free!',
+    prologuePlay:'Wonderful, there’s so much more room! Next up are warm wallpaper, a crackling fire, a fluffy tree, and presents. Earn stars in Match 3 and decorate the house one step at a time!',
+    progress:'Holiday Home', free:'Free', locked:'Locked', plannerPreview:'Soon we’ll have a fire crackling and a tree beside it.',
     stars:'Stars', coins:'Coins', tasks:'Tasks', level:'Level', ranking:'Leaderboard', daily:'Daily gift', sound:'Sound',
     goals:'Goals', moves:'Moves', hammer:'Ice hammer', shuffle:'Shuffle', close:'Close', back:'Living room',
     buy:'Decorate for ★ 1', choose:'Choose a style', needStar:'Beat a level to earn a star.', complete:'The house is ready for New Year!',

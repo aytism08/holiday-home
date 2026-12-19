@@ -2,6 +2,7 @@ import { drawAsset } from './assets.js';
 
 const WIDTH = 1000;
 const HEIGHT = 700;
+const boxes=[[178,516,96,70],[259,530,63,52],[216,474,62,52],[523,554,83,61]];
 const furniture = [
   ['rug','rug',264,508,433,149,3], ['fire','fireplace_fire',718,397,126,122],
   ['tree','tree',103,244,246,304,3], ['garland','garland',260,167,470,82,3],
@@ -12,6 +13,14 @@ const furniture = [
 ];
 const reduced = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
+function drawBox(context,x,y,w,h){
+  context.fillStyle='#332c3a64';context.fillRect(x+5,y+7,w,h);
+  context.fillStyle='#977053';context.fillRect(x,y,w,h);
+  context.fillStyle='#b48b64';context.fillRect(x,y,w,h*.22);
+  context.fillStyle='#d1ae7b';context.fillRect(x+w*.45,y,w*.14,h*.6);
+  context.fillStyle='#ead4a3';context.fillRect(x+w*.14,y+h*.69,w*.29,h*.15);
+}
+
 export function createRoom({ art, effects, hotspots, onStyle }) {
   const ctx = art.getContext('2d');
   const fx = effects.getContext('2d');
@@ -20,6 +29,7 @@ export function createRoom({ art, effects, hotspots, onStyle }) {
   let width = 1, height = 1, ratio = 1, scale = 1, left = 0, top = 0;
   const snow = Array.from({length:26},(_,i)=>({x:(i*47)%191,y:(i*51)%178,s:8+i%7*2,r:1+i%4*.38}));
   let particles=[];
+  let tidyTime=null;
 
   function transform(context) {
     context.setTransform(ratio*scale,0,0,ratio*scale,ratio*left,ratio*top);
@@ -36,15 +46,7 @@ export function createRoom({ art, effects, hotspots, onStyle }) {
     ctx.fillRect(0,0,width,height);
     transform(ctx);
     drawAsset(ctx,warm?'room_bg_warm':'room_bg_cold',0,0,WIDTH,HEIGHT);
-    if (!('tidy' in progress)) {
-      [[178,516,96,70],[259,530,63,52],[216,474,62,52],[523,554,83,61]].forEach(([x,y,w,h])=>{
-        ctx.fillStyle='#332c3a64';ctx.fillRect(x+5,y+7,w,h);
-        ctx.fillStyle='#977053';ctx.fillRect(x,y,w,h);
-        ctx.fillStyle='#b48b64';ctx.fillRect(x,y,w,h*.22);
-        ctx.fillStyle='#d1ae7b';ctx.fillRect(x+w*.45,y,w*.14,h*.6);
-        ctx.fillStyle='#ead4a3';ctx.fillRect(x+w*.14,y+h*.69,w*.29,h*.15);
-      });
-    }
+    if (!('tidy' in progress)) boxes.forEach(box=>drawBox(ctx,...box));
     hotspots.replaceChildren();
     for (const [id,slot,x,y,w,h,count] of furniture) {
       if (!(id in progress)) continue;
@@ -145,20 +147,49 @@ export function createRoom({ art, effects, hotspots, onStyle }) {
       }
       fx.globalAlpha=1;
     }
+    if(tidyTime!==null){
+      tidyTime+=dt;
+      boxes.forEach(([x,y,w,h],index)=>{
+        const phase=Math.max(0,Math.min(1,(tidyTime-index*.09)/.48));
+        const shrink=1-phase*.45;
+        fx.globalAlpha=1-phase;
+        drawBox(fx,x+w*(1-shrink)/2,y-phase*48,w*shrink,h*shrink);
+      });
+      if(tidyTime>=.75) tidyTime=null;
+    }
     for (const p of particles) {
+      if((p.delay ?? 0)>0){p.delay-=dt;continue;}
       p.life-=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=90*dt;
       fx.globalAlpha=Math.max(0,p.life);fx.fillStyle='#ffdd94';
-      fx.fillRect(p.x,p.y,p.size,p.size);
+      if(p.star){
+        const {x,y,size:r}=p;
+        fx.beginPath();
+        fx.moveTo(x,y-r);
+        fx.lineTo(x+r*.24,y-r*.24);fx.lineTo(x+r,y);
+        fx.lineTo(x+r*.24,y+r*.24);fx.lineTo(x,y+r);
+        fx.lineTo(x-r*.24,y+r*.24);fx.lineTo(x-r,y);
+        fx.lineTo(x-r*.24,y-r*.24);fx.fill();
+      }else fx.fillRect(p.x,p.y,p.size,p.size);
     }
     fx.globalAlpha=1;
     particles=particles.filter(p=>p.life>0);
   }
 
   function celebrate(id) {
+    if(reduced) return;
+    if(id==='tidy'){
+      tidyTime=0;
+      particles=boxes.flatMap(([x,y,w,h],index)=>Array.from({length:9},()=>({
+        x:x+w/2+(Math.random()-.5)*w*.8,y:y+h*.28,
+        vx:(Math.random()-.5)*180,vy:-45-Math.random()*145,life:.55+Math.random()*.4,
+        size:3+Math.random()*6,delay:.12+index*.09,star:true
+      })));
+      return;
+    }
     const entry=furniture.find(item=>item[0]===id);
     const x=entry ? entry[2]+entry[4]/2 : 500;
     const y=entry ? entry[3]+entry[5]/2 : 380;
-    if (!reduced) particles=Array.from({length:38},()=>({
+    particles=Array.from({length:38},()=>({
       x,y,vx:(Math.random()-.5)*270,vy:-Math.random()*210,life:.45+Math.random()*.65,size:2+Math.random()*5
     }));
   }
