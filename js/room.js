@@ -271,5 +271,5 @@ export function createRoom({ art, effects, hotspots, hud, speech, footer, onStyl
     staticScene();
   }
 
-  return { resize, render, celebrate, update };
+  return { resize, render, celebrate, update, isRevealing:id=>reveals.has(id) };
 }
