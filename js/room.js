@@ -11,6 +11,12 @@ const furniture = [
   ['snowman','snowman',402,376,100,124], ['table','table_empty',445,492,232,143],
   ['feast','table_feast',470,480,182,86], ['clock','clock',753,181,77,77]
 ];
+const taskAnchors = {
+  tidy:[256,490], wall:[311,352], rug:[478,557], fire:[782,427], tree:[228,340],
+  garland:[500,192], decor:[224,288], chair:[852,495], gifts:[215,489],
+  mantel:[774,310], snowman:[449,418], table:[559,505], feast:[564,495],
+  clock:[788,215], fireworks:[511,285]
+};
 const reduced = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
 function drawBox(context,x,y,w,h){
@@ -21,11 +27,12 @@ function drawBox(context,x,y,w,h){
   context.fillStyle='#ead4a3';context.fillRect(x+w*.14,y+h*.69,w*.29,h*.15);
 }
 
-export function createRoom({ art, effects, hotspots, onStyle }) {
+export function createRoom({ art, effects, hotspots, hud, speech, footer, onStyle, onTask }) {
   const ctx = art.getContext('2d');
   const fx = effects.getContext('2d');
   let progress = {};
   let labels = {};
+  let availableTask;
   let width = 1, height = 1, ratio = 1, scale = 1, left = 0, top = 0;
   const snow = Array.from({length:26},(_,i)=>({x:(i*47)%191,y:(i*51)%178,s:8+i%7*2,r:1+i%4*.38}));
   let particles=[];
@@ -33,6 +40,32 @@ export function createRoom({ art, effects, hotspots, onStyle }) {
 
   function transform(context) {
     context.setTransform(ratio*scale,0,0,ratio*scale,ratio*left,ratio*top);
+  }
+
+  function taskMarker(){
+    if(!availableTask) return;
+    const {id,label,price}=availableTask;
+    const [x,y]=taskAnchors[id];
+    const button=document.createElement('button');
+    const text=document.createElement('span');
+    const cost=document.createElement('strong');
+    button.type='button';
+    button.className='room-task-marker';
+    button.dataset.task=id;
+    text.textContent=label;
+    cost.textContent=price;
+    button.append(text,cost);
+    button.addEventListener('click',()=>onTask(id));
+    hotspots.append(button);
+
+    const origin=art.getBoundingClientRect().top;
+    const halfWidth=(button.offsetWidth || 0)/2;
+    const highest=hud.getBoundingClientRect().bottom-origin+button.offsetHeight+8;
+    const lowest=(speech.hidden?footer:speech).getBoundingClientRect().top-origin-7;
+    const anchorX=left+x*scale;
+    const anchorY=top+y*scale;
+    button.style.left=Math.max(halfWidth+8,Math.min(width-halfWidth-8,anchorX))+'px';
+    button.style.top=Math.min(lowest,Math.max(highest,anchorY))+'px';
   }
 
   function staticScene() {
@@ -63,6 +96,7 @@ export function createRoom({ art, effects, hotspots, onStyle }) {
       button.addEventListener('click',()=>onStyle(id));
       hotspots.append(button);
     }
+    taskMarker();
   }
 
   function resize() {
@@ -186,13 +220,11 @@ export function createRoom({ art, effects, hotspots, onStyle }) {
       })));
       return;
     }
-    const entry=furniture.find(item=>item[0]===id);
-    const x=entry ? entry[2]+entry[4]/2 : 500;
-    const y=entry ? entry[3]+entry[5]/2 : 380;
+    const [x,y]=taskAnchors[id] || [500,380];
     particles=Array.from({length:38},()=>({
       x,y,vx:(Math.random()-.5)*270,vy:-Math.random()*210,life:.45+Math.random()*.65,size:2+Math.random()*5
     }));
   }
 
-  return { resize, render, celebrate, update(next, names){ progress=next;labels=names;staticScene(); } };
+  return { resize, render, celebrate, update(next,names,task){ progress=next;labels=names;availableTask=task;staticScene(); } };
 }

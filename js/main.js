@@ -11,13 +11,12 @@ const $ = id => document.getElementById(id);
 const ui = Object.fromEntries([
   'topbar','room','game','stars','stars-value','snowflakes','snowflakes-value','ranking','daily','language','sound','room-art','room-fx','room-hotspots',
   'intro','intro-art','intro-text','intro-count','intro-next','intro-skip',
-  'speech','speech-text','avatar','speech-close','tasks','task-badge','task-hint','play','play-level','board','combo','objectives',
+  'speech','speech-text','avatar','speech-close','room-actions','tasks','task-badge','task-hint','play','play-level','board','combo','objectives',
   'moves','moves-card','level-title','back','hammer','shuffle','hammer-cost','shuffle-cost','modal','modal-title','modal-content','modal-actions','modal-close',
   'modal-mark','toast','progress-label','room-progress','first-match-hint','first-match-coordinates'
 ].map(id=>[id,$(id)]));
 
 const SAVE_KEY='progress';
-const GUIDE={tidy:'prologueTidy',play:'prologuePlay'};
 const initial = { level:1, stars:0, snowflakes:ECONOMY.initial, decor:{}, lastGift:0, score:0, introSeen:false, firstMatchSeen:false, prologue:'welcome', muted:false };
 const integer = (value,fallback=0,min=0) => Number.isSafeInteger(value) && value>=min?value:fallback;
 function restore(saved) {
@@ -51,22 +50,32 @@ let ad=false, ready=false, raf=0, last=0, clock=0, toastTimer, generation=0, dai
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const number = value=>new Intl.NumberFormat(language).format(value);
 
-const room=createRoom({ art:ui['room-art'],effects:ui['room-fx'],hotspots:ui['room-hotspots'],onStyle(id) {
-  const task=TASKS.find(item=>item.id===id);
-  open({kind:'style',task,choice:state.decor[id],purchased:true});
-}});
+const room=createRoom({
+  art:ui['room-art'],effects:ui['room-fx'],hotspots:ui['room-hotspots'],
+  hud:ui.topbar,speech:ui.speech,footer:ui['room-actions'],
+  onTask(id) {
+    const task=currentTask();
+    if(task?.id===id) openRepair(task);
+  },
+  onStyle(id) {
+    const task=TASKS.find(item=>item.id===id);
+    open({kind:'style',task,choice:state.decor[id],purchased:true});
+  }
+});
 
 function save(){ void platform.saveData(SAVE_KEY, structuredClone(state)); }
+function currentTask(){return TASKS[Object.keys(state.decor).length];}
+function canRepair(task){return Boolean(state.introSeen && task && state.stars>=task.cost);}
 function say(key){
   speaker=key;
-  const guide=GUIDE[state.prologue];
-  ui.room.dataset.prologue=state.prologue;
-  if(guide) ui.speech.dataset.guide=state.prologue;
-  else delete ui.speech.dataset.guide;
-  ui['speech-close'].hidden=Boolean(guide);
-  ui['speech-text'].textContent=guide?t(guide):TASKS.find(task=>task.id===key)?.speech[language] ?? '';
-  ui.speech.hidden=!guide && !key;
-  const showHint=state.introSeen && state.prologue==='tidy';
+  const chapter=TASKS.find(task=>task.id===key);
+  const next=currentTask();
+  const line=chapter?.speech[language] ?? next?.lead[language] ?? TASKS.at(-1).speech[language];
+  ui.speech.hidden=!state.introSeen;
+  ui['speech-close'].hidden=!chapter || !next;
+  ui['speech-text'].textContent=next && state.stars<next.cost?line+' '+t('storyStar'):line;
+  const showHint=canRepair(next);
+  ui['task-hint'].textContent=t(state.prologue==='tidy'?'taskHint':'roomTaskHint');
   ui['task-hint'].hidden=!showHint;
   if(showHint) ui.tasks.setAttribute('aria-describedby','task-hint');
   else ui.tasks.removeAttribute('aria-describedby');
@@ -92,7 +101,7 @@ function finishIntro(){
   state.prologue='tidy';
   save();
   ui.intro.close();
-  header();say(null);focusGuide();
+  header();say(null);paintRoom();focusGuide();
   if(gift) toast(t('welcomeStar'));
 }
 function toast(text) {
@@ -108,7 +117,7 @@ function dailyRemaining(){return Math.max(0,ECONOMY.day-(Date.now()-state.lastGi
 function progressText(key,completed){return t(key)+' '+number(completed)+' / '+TASKS.length;}
 function header() {
   const completed=Object.keys(state.decor).length;
-  const canDecorate=state.stars>=1 && completed<TASKS.length;
+  const canDecorate=canRepair(TASKS[completed]);
   ui['stars-value'].textContent=number(state.stars);
   ui.stars.setAttribute('aria-label',t('stars')+' '+state.stars);
   ui['snowflakes-value'].textContent=number(state.snowflakes);
@@ -132,7 +141,7 @@ function translate(){
   document.title=t('title')+' · '+(language==='ru'?'Три в ряд':'Match 3');
   ui.room.setAttribute('aria-label',t('location'));
   document.querySelectorAll('[data-text]').forEach(node=>{node.textContent=t(node.dataset.text);});
-  const labels={ranking:'ranking',daily:'daily',sound:'sound',back:'back','modal-close':'close','speech-close':'close',board:'board'};
+  const labels={ranking:'ranking',daily:'daily',sound:'sound',back:'back','modal-close':'close','speech-close':'storyContinue',board:'board'};
   for(const [id,key] of Object.entries(labels)){
     ui[id].setAttribute('aria-label',t(key));
     if(id!=='board') ui[id].title=t(key);
@@ -144,7 +153,12 @@ function translate(){
   }
   say(speaker);header();paintRoom();
 }
-function paintRoom(){room.update(state.decor,Object.fromEntries(TASKS.map(task=>[task.id,task.label[language]])));}
+function paintRoom(){
+  const task=currentTask();
+  const names=Object.fromEntries(TASKS.map(item=>[item.id,item.label[language]]));
+  const marker=canRepair(task)?{id:task.id,label:names[task.id],price:'★ '+number(task.cost)}:null;
+  room.update(state.decor,names,marker);
+}
 function gameplayAllowed(){return ready && activeFocus && !ad && screen==='game' && !finished && !modal;}
 function syncFocus(){
   if(gameplayAllowed()) platform.gameplayStart();
@@ -208,7 +222,7 @@ function setScreen(next){
   ui.room.hidden=next!=='room';
   ui.topbar.hidden=next!=='room';
   ui.game.hidden=next!=='game';
-  if(next==='room'){header();room.resize();}
+  if(next==='room'){header();say(null);paintRoom();room.resize();}
   else resizeBoard();
   syncFocus();
 }
@@ -432,17 +446,25 @@ function updateGiftCountdown(){
 function purchase(task,style,purchased=false){
   const guiding=task.id==='tidy' && state.prologue==='tidy';
   if(!purchased){
-    if(TASKS[Object.keys(state.decor).length]!==task || state.stars<task.cost) return;
+    if(currentTask()!==task || !canRepair(task)) return;
     state.stars-=task.cost;
   }
   state.decor[task.id]=style;
   if(guiding) state.prologue='play';
-  save();header();paintRoom();room.celebrate(task.id);
+  save();header();close();
+  if(!purchased) say(task.id);
+  paintRoom();room.celebrate(task.id);
   if(guiding){audio.unlock();audio.playChime();}
+  else if(!purchased && task.id==='fireworks') audio.playBells();
+  else if(!purchased && task.id==='tree') audio.playChime();
   else audio.playReward();
-  close();
-  if(!purchased) say(guiding?null:task.id);
   if(guiding) focusGuide();
+}
+
+function openRepair(task){
+  if(currentTask()!==task || !canRepair(task)) return;
+  if(task.styles) open({kind:'style',task,choice:1});
+  else purchase(task,1);
 }
 
 function renderPlanner(){
@@ -488,14 +510,13 @@ function renderPlanner(){
     }
     else{
       const action=document.createElement('button');
-      const canBuy=state.stars>=task.cost;
+      const canBuy=canRepair(task);
       action.type='button';
       action.className=canBuy?'primary task-action':'blue task-action';
       action.textContent=t(canBuy?'buy':'earn');
       action.addEventListener('click',()=>{
         if(!canBuy) enterLevel();
-        else if(task.styles) open({kind:'style',task,choice:1});
-        else purchase(task,1);
+        else openRepair(task);
       });
       item.append(action);
     }
@@ -622,7 +643,10 @@ ui['intro-next'].addEventListener('click',()=>{
 });
 ui['intro-skip'].addEventListener('click',finishIntro);
 ui.intro.addEventListener('cancel',event=>{event.preventDefault();finishIntro();});
-ui['speech-close'].addEventListener('click',()=>say(null));
+ui['speech-close'].addEventListener('click',()=>{
+  say(null);paintRoom();
+  (canRepair(currentTask())?ui.tasks:ui.play).focus({preventScroll:true});
+});
 ui['modal-close'].addEventListener('click',dismiss);
 ui.modal.addEventListener('cancel',event=>{event.preventDefault();dismiss();});
 document.addEventListener('contextmenu',event=>event.preventDefault());

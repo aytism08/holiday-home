@@ -33,6 +33,12 @@ h1,h2,p{margin:0}
 .hotspot:hover,.hotspot:focus-visible{border-color:#ffe2a3b8;background:#fff4de0b}
 .hotspot::after{content:"✎";position:absolute;right:0;top:0;color:var(--gold);background:#142633;border:1px solid #d6ba78;border-radius:50%;width:1.55rem;line-height:1.45rem;opacity:0}
 .hotspot:hover::after,.hotspot:focus-visible::after{opacity:1}
+.room-task-marker{position:absolute;z-index:2;pointer-events:auto;translate:-50% -100%;display:flex;align-items:center;gap:.38rem;width:max-content;max-width:min(13rem,calc(100% - 1rem));min-height:2.35rem;padding:.32rem .47rem;border:1px solid #fff3b3;border-bottom:3px solid #b57331;border-radius:.68rem;background:linear-gradient(#fff3a7,#f5bb61);color:#51301c;text-align:start;font-size:clamp(.69rem,2.4vw,.85rem);font-weight:850;line-height:1.16;animation:marker-float 2.8s ease-in-out infinite}
+.room-task-marker span{min-width:0;overflow-wrap:anywhere}
+.room-task-marker::after{content:"";position:absolute;left:50%;bottom:-.34rem;translate:-50%;rotate:45deg;width:.52rem;aspect-ratio:1;border:solid #b57331;border-width:0 2px 2px 0;background:#f5bb61}
+.room-task-marker strong{flex:none;padding:.16rem .31rem;border:1px solid #ffe5a1;border-radius:.4rem;background:#79501e;color:#fff3bc;white-space:nowrap}
+.room-task-marker:focus-visible{outline-color:#fffae4;outline-offset:2px}
+@keyframes marker-float{50%{transform:translateY(-.24rem)}}
 .room-actions,.speech{position:relative;z-index:1}
 h2{font-family:var(--display);font-weight:700}
 .room-progress{display:grid;gap:.22rem;padding:.32rem .68rem;border:1px solid #f5d790;border-bottom:3px solid #89572d;border-radius:.68rem;background:linear-gradient(#397f66,#165646);color:#fff4cf;font-size:clamp(.65rem,2.1vw,.83rem);font-weight:800}
@@ -44,7 +50,7 @@ h2{font-family:var(--display);font-weight:700}
 .speech{grid-row:2;justify-self:center;display:flex;align-items:center;gap:.7rem;width:min(calc(100% - 1.2rem),36rem);padding:.55rem 2.2rem .55rem .55rem;background:linear-gradient(#fff9e6,#ffedc9);color:var(--ink);border:1px solid #fee4a4;border-bottom:3px solid #ae7340;border-radius:16px;font-size:clamp(.74rem,2.5vw,.95rem);line-height:1.35}
 .speech strong{color:var(--emerald);display:block;margin-bottom:.15rem}
 .speech canvas{width:clamp(2.4rem,10vw,3.7rem);height:auto;border-radius:50%;flex:none}
-.speech[data-guide]{display:grid;grid-template-columns:auto minmax(0,1fr);padding:.65rem}
+.speech:has(.close-speech[hidden]){padding-right:.65rem}
 .close-speech{position:absolute;right:.25rem;top:.25rem;min-width:1.65rem;height:1.65rem}
 .room-actions{grid-row:3;display:flex;justify-content:space-between;align-items:end;gap:.6rem;padding:.66rem max(clamp(.65rem,2.6vw,2rem),env(safe-area-inset-right)) max(.8rem,env(safe-area-inset-bottom)) max(clamp(.65rem,2.6vw,2rem),env(safe-area-inset-left))}
 .task-stack{display:grid;justify-items:start;gap:.42rem;min-width:0;max-width:54%}
@@ -154,4 +160,4 @@ dialog[data-kind="loss"] .modal-mark{background:linear-gradient(#a9e1fa,#508fb9)
   .moves-card{grid-template-columns:auto auto;align-items:center;justify-content:center;gap:.55rem}
   .boosters{grid-template-columns:1fr}
 }
-@media(prefers-reduced-motion:reduce){.task-button.inviting,.play.inviting{animation:none}}
+@media(prefers-reduced-motion:reduce){.task-button.inviting,.play.inviting,.room-task-marker{animation:none}}
