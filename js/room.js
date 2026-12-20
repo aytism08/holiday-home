@@ -2,6 +2,8 @@ import { drawAsset } from './assets.js';
 import { artKey, chapters } from './scene-assets.js';
 
 const W=600, H=338;
+const SPEECH_VISIBLE_MS=4500;
+const SPEECH_FADE_MS=240;
 const reduced=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 const flakes=Array.from({length:100},(_,i)=>[(i*137)%W,(i*83)%H,9+i%13, .55+i%5*.28]);
 const roofLights=[[219,102],[238,80],[259,60],[279,40],[301,26],[324,44],[349,64],[373,83],[396,102],
@@ -13,6 +15,7 @@ export function createRoom({art,effects,hotspots,hud,speech,footer,onTask}){
   const previousCanvas=document.createElement('canvas');
   const previousCtx=previousCanvas.getContext('2d');
   let progress={}, location='room', activeTask, reveal, particles=[];
+  let speechTimer, speechFadeTimer, activeMarker;
   let width=1,height=1,ratio=1,scale=1,left=0,top=0;
   const duration=.8;
 
@@ -30,14 +33,14 @@ export function createRoom({art,effects,hotspots,hud,speech,footer,onTask}){
     context.lineTo(192,197);
     context.closePath();
     context.clip('evenodd');
-    context.filter='sepia(0.85) saturate(1.7) hue-rotate(-16deg) brightness(1.08)';
+    context.filter='sepia(0.85) saturate(1.74) hue-rotate(-18deg) brightness(1.12)';
     drawAsset(context,'room_bg_cold',0,0,W,H);
     context.filter='none';
     context.globalCompositeOperation='screen';
     const wash=context.createLinearGradient(0,0,0,H);
-    wash.addColorStop(0,'rgba(255, 142, 65, 0.27)');
-    wash.addColorStop(.52,'rgba(255, 112, 51, 0.24)');
-    wash.addColorStop(1,'rgba(255, 114, 46, 0.19)');
+    wash.addColorStop(0,'rgba(255, 144, 65, 0.30)');
+    wash.addColorStop(.52,'rgba(255, 112, 51, 0.27)');
+    wash.addColorStop(1,'rgba(255, 112, 46, 0.22)');
     context.fillStyle=wash;
     context.fillRect(0,0,W,H);
     context.restore();
@@ -78,8 +81,9 @@ export function createRoom({art,effects,hotspots,hud,speech,footer,onTask}){
 
   function marker(){
     hotspots.replaceChildren();
+    activeMarker=null;
     if(!activeTask || location!==activeTask.location) return;
-    const {id,label,price,affordable,x,y}=activeTask;
+    const {id,label,price,affordable}=activeTask;
     const button=document.createElement('button');
     const name=document.createElement('span'), cost=document.createElement('strong');
     button.type='button';
@@ -91,12 +95,43 @@ export function createRoom({art,effects,hotspots,hud,speech,footer,onTask}){
     button.append(name,cost);
     hotspots.append(button);
     button.addEventListener('click',()=>onTask(id));
+    activeMarker=button;
+    positionMarker();
+  }
+
+  function positionMarker(){
+    if(!activeMarker) return;
+    const button=activeMarker;
+    const {x,y}=activeTask;
     const origin=art.getBoundingClientRect().top;
     const upper=hud.getBoundingClientRect().bottom-origin+button.offsetHeight+8;
     const lower=(speech.hidden?footer:speech).getBoundingClientRect().top-origin-7;
     const half=button.offsetWidth/2+8;
     button.style.left=Math.max(half,Math.min(width-half,left+W*x*.01*scale))+'px';
     button.style.top=Math.min(lower,Math.max(upper,top+H*y*.01*scale))+'px';
+  }
+
+  function hideSpeech(immediately=false){
+    clearTimeout(speechTimer);
+    if(speech.hidden || (!immediately && speech.classList.contains('fading'))) return;
+    clearTimeout(speechFadeTimer);
+    if(immediately || reduced){
+      speech.hidden=true;
+      speech.classList.remove('fading');
+      positionMarker();
+      return;
+    }
+    speech.classList.add('fading');
+    speechFadeTimer=setTimeout(()=>hideSpeech(true),SPEECH_FADE_MS);
+  }
+
+  function showSpeech(){
+    clearTimeout(speechTimer);
+    clearTimeout(speechFadeTimer);
+    speech.classList.remove('fading');
+    speech.hidden=false;
+    positionMarker();
+    speechTimer=setTimeout(hideSpeech,SPEECH_VISIBLE_MS);
   }
 
   function resize(){
@@ -217,5 +252,5 @@ export function createRoom({art,effects,hotspots,hud,speech,footer,onTask}){
     activeTask=task;
     paint();marker();
   }
-  return { resize,render,update,isRevealing:id=>reveal?.id===id };
+  return { resize,render,update,showSpeech,hideSpeech,isRevealing:id=>reveal?.id===id };
 }

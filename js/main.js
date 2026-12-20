@@ -112,13 +112,13 @@ const room=createRoom({
 function save(){ void platform.saveData(SAVE_KEY, structuredClone(state)); }
 function currentTask(){return TASKS[Object.keys(state.decor).length];}
 function canRepair(task){return Boolean(state.introSeen && !state.friendsScene && !state.yardPending && task && state.stars>=task.cost);}
-function say(key){
+function say(key,showSpeech=true){
   speaker=key;
   const chapter=TASKS.find(task=>task.id===key);
   const next=currentTask();
-  const line=chapter?.speech[language] ?? next?.label[language] ?? TASKS.at(-1).speech[language];
-  ui.speech.hidden=!state.introSeen;
-  ui['speech-close'].hidden=!chapter || !next || Boolean(state.friendsScene);
+  const line=chapter?.speech[language] ?? next?.thought[language] ?? t('finaleToast');
+  if(!state.introSeen || screen!=='room') room.hideSpeech(true);
+  else if(showSpeech) room.showSpeech();
   ui['speech-text'].textContent=line;
   const showHint=canRepair(next);
   ui['task-hint'].textContent=t(state.prologue==='tidy'?'taskHint':'roomTaskHint');
@@ -266,18 +266,18 @@ function header() {
   ui['location-switch'].textContent=t(state.location==='yard'?'location':'yard');
   ui.room.setAttribute('aria-label',locationName());
 }
-function translate(){
+function translate(showSpeech=false){
   document.documentElement.lang=language;
   document.title=t('title')+' · '+(language==='ru'?'Три в ряд':'Match 3');
   ui.room.setAttribute('aria-label',t('location'));
   document.querySelectorAll('[data-text]').forEach(node=>{node.textContent=t(node.dataset.text);});
-  const labels={ranking:'ranking',daily:'daily',sound:'sound',back:'back','modal-close':'close','speech-close':'storyContinue',board:'board'};
+  const labels={ranking:'ranking',daily:'daily',sound:'sound',back:'back','modal-close':'close','speech-close':'close',board:'board'};
   for(const [id,key] of Object.entries(labels)){
     ui[id].setAttribute('aria-label',t(key));
     if(id!=='board') ui[id].title=t(key);
   }
   ui.language.setAttribute('aria-label',language==='ru'?'English':'Русский');
-  say(speaker);header();paintRoom();
+  say(speaker,showSpeech);header();paintRoom();
 }
 function paintRoom(changed){
   const task=currentTask();
@@ -350,11 +350,12 @@ new ResizeObserver(resizeBoard).observe(ui.board);
 
 function setScreen(next){
   screen=next;
+  audio.setScene(next);
   ui.room.hidden=next!=='room';
   ui.topbar.hidden=next!=='room';
   ui.game.hidden=next!=='game';
   if(next==='room'){header();say(null);paintRoom();room.resize();}
-  else resizeBoard();
+  else {room.hideSpeech(true);resizeBoard();}
   syncFocus();
 }
 function setGuidedMove(move){
@@ -892,9 +893,11 @@ ui['yard-enter'].addEventListener('click',enterYard);
 ui['yard-intro'].addEventListener('cancel',event=>{event.preventDefault();enterYard();});
 ui['finale-continue'].addEventListener('click',advanceFinale);
 ui.finale.addEventListener('cancel',event=>{event.preventDefault();advanceFinale();});
-ui['speech-close'].addEventListener('click',()=>{
-  say(null);paintRoom();
-  (canRepair(currentTask())?ui.tasks:ui.play).focus({preventScroll:true});
+ui.speech.addEventListener('click',()=>{
+  room.hideSpeech();
+  if(document.activeElement===ui['speech-close']){
+    (canRepair(currentTask())?ui.tasks:ui.play).focus({preventScroll:true});
+  }
 });
 ui['modal-close'].addEventListener('click',dismiss);
 ui.modal.addEventListener('cancel',event=>{event.preventDefault();dismiss();});
@@ -913,8 +916,8 @@ async function start(){
   const lang=platform.getLang();
   language=state.language ?? (Object.hasOwn(TEXT,lang)?lang:'en');
   audio.setMuted(state.muted);
-  audio.startAmbient();
-  ready=true;translate();room.resize();
+  audio.startMusic();
+  ready=true;translate(true);room.resize();
   for(const avatar of [ui.avatar,ui['friends-avatar']]){
     drawAsset(avatar.getContext('2d'),'hero_avatar',0,0,avatar.width,avatar.height);
   }
