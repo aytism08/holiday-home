@@ -192,3 +192,9 @@ dialog[data-kind="loss"] .modal-mark{background:linear-gradient(#a9e1fa,#508fb9)
   .moves-card{grid-template-columns:auto auto;align-items:center;justify-content:center;gap:.55rem}
 }
 @media(prefers-reduced-motion:reduce){.task-button.inviting,.play.inviting,.room-task-marker,.friends-dialog[open] .friends-message,.friends-reaction:not([hidden]){animation:none}}
+.location-switch{position:absolute;z-index:3;justify-self:end;align-self:start;margin:4.65rem max(.7rem,env(safe-area-inset-right)) 0 0;padding:.38rem .72rem;border:1px solid #e3bb75;border-radius:1.2rem;background:#184c40;color:#fff1d0;font-size:.83rem;font-weight:800;box-shadow:0 2px 7px #101b25a0}
+.friends-dialog{width:min(calc(100% - 1.2rem),24rem);border:.48rem solid #172c38;border-radius:1.95rem;box-shadow:0 0 0 1px #bd9a67,0 20px 60px #0a1823dd;background:#173b3d}
+.friends-dialog .intro-copy::before{content:"";justify-self:center;width:3.4rem;height:.32rem;border-radius:1rem;background:#111e29}
+.friends-dialog .intro-copy{padding:.75rem 1rem 1rem}
+.friends-heading{padding-bottom:.46rem;border-bottom:1px solid #f4d69635}
+.friends-reaction{justify-self:end;min-width:55%}

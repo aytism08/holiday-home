@@ -13,7 +13,7 @@ const ui = Object.fromEntries([
   'topbar','room','game','stars','stars-value','snowflakes','snowflakes-value','ranking','daily','language','sound','room-art','room-fx','room-hotspots',
   'intro','intro-art','intro-text','intro-count','intro-next','intro-skip',
   'friends-scene','friends-reaction','friends-reaction-text','friends-avatar','friends-next',
-  'finale','finale-art','finale-title','finale-text','finale-continue',
+  'location-switch','yard-intro','yard-enter','finale','finale-art','finale-title','finale-text','finale-continue',
   'speech','speech-text','avatar','speech-close','room-actions','tasks','task-badge','task-hint','play','play-level','board','combo','objectives',
   'moves','moves-card','level-title','back','modal','modal-title','modal-content','modal-actions','modal-close',
   ...Object.keys(BOOSTERS).flatMap(id=>[id,id+'-count']),
@@ -21,6 +21,8 @@ const ui = Object.fromEntries([
 ].map(id=>[id,$(id)]));
 
 const SAVE_KEY='progress';
+const CAMPAIGN_VERSION=2;
+const legacyTasks=['tidy','wall','rug','fire','tree','garland','decor','chair','gifts','mantel','snowman','table','feast','clock','fireworks'];
 const BOARD_CENTER=Math.floor((SIZE-1)/2)*(SIZE+1);
 const BOOSTER_GUIDES={
   hammer:{hint:'pickHammer',cells:[4],symbol:'⚒'},
@@ -28,34 +30,46 @@ const BOOSTER_GUIDES={
   glove:{hint:'pickGlove',cells:[4,5],symbol:'⇄'},
   shuffle:{hint:'pickShuffle',cells:[0,1,2,3,4,5,6,7,8],symbol:'⤨'}
 };
-const initial = { level:1, stars:0, snowflakes:ECONOMY.initial, decor:{}, lastGift:0, score:0, introSeen:false, firstMatchSeen:false, friendsScene:null, finalePending:false, prologue:'welcome', muted:false };
+const initial = { level:1, stars:0, snowflakes:ECONOMY.initial, decor:{}, lastGift:0, score:0, introSeen:false, firstMatchSeen:false, friendsScene:null, finaleFrame:-1, location:'room', prologue:'welcome', muted:false };
 const integer = (value,fallback=0,min=0) => Number.isSafeInteger(value) && value>=min?value:fallback;
 function restore(saved) {
   const source=saved ?? {};
   const decor={};
-  for(const task of TASKS) {
-    if(!Object.hasOwn(source.decor ?? {},task.id)) break;
-    decor[task.id]=Math.min(task.styles?3:1,integer(source.decor[task.id],1,1));
+  const completed=source.decor ?? {};
+  const legacy=source.campaignVersion!==CAMPAIGN_VERSION;
+  if(legacy){
+    // Preserve the old milestones while rebuilding a contiguous chapter.
+    const count=legacyTasks.findIndex(id=>!Object.hasOwn(completed,id));
+    const migrated=[0,3,4,6,7,8,8,9,9,10,11,11,12,13,14,14][count<0?15:count];
+    for(const task of TASKS.slice(0,migrated)) decor[task.id]=1;
+  }else{
+    for(const task of TASKS){
+      if(!Object.hasOwn(completed,task.id)) break;
+      decor[task.id]=1;
+    }
   }
-  const hasDecor=Object.keys(decor).length>0;
-  const introSeen=hasDecor || source.introSeen===true;
-  const prologue=hasDecor ? (source.prologue==='play'?'play':'done') : (introSeen || source.prologue==='tidy'?'tidy':'welcome');
-  // Older saves could stop here before the free cleanup, with no star to spend.
-  const stars=Math.max(integer(source.stars),prologue==='tidy'?1:0);
-  const friendsScene=Object.hasOwn(decor,'tree') && !Object.hasOwn(decor,'garland') &&
+  const introSeen=Object.keys(decor).length>0 || source.introSeen===true;
+  const prologue=!introSeen?'welcome':!Object.hasOwn(decor,'fire')?'tidy':
+    source.prologue==='play'?'play':'done';
+  const stars=Math.max(integer(source.stars),prologue==='tidy'?TASKS[0].cost:0);
+  const friendsScene=Object.hasOwn(decor,'tree') && !Object.hasOwn(decor,'decor') &&
     ['message','reaction'].includes(source.friendsScene)?source.friendsScene:null;
   return {
     level:integer(source.level,1,1),stars,snowflakes:integer(source.snowflakes,integer(source.coins,ECONOMY.initial)),
     boosters:Object.fromEntries(Object.keys(BOOSTERS).map(id=>[id,integer(source.boosters?.[id],1)])),
     boosterGuides:Object.fromEntries(Object.keys(BOOSTERS).filter(id=>source.boosterGuides?.[id]===true).map(id=>[id,true])),
     score:integer(source.score),lastGift:integer(source.lastGift),introSeen,prologue,firstMatchSeen:source.firstMatchSeen===true,
-    friendsScene,
-    finalePending:source.finalePending===true && Object.hasOwn(decor,'fireworks'),
+    campaignVersion:CAMPAIGN_VERSION,friendsScene,
+    yardPending:Object.hasOwn(decor,'roomGlow') && (legacy || source.yardPending===true),
+    location:Object.hasOwn(decor,'roomGlow') && source.location==='yard'?'yard':'room',
+    finaleFrame:Object.hasOwn(decor,'fireworks')?Math.min(2,integer(source.finaleFrame,-1)):-1,
     muted:Boolean(source.muted),language:Object.hasOwn(TEXT,source.language)?source.language:undefined,decor
   };
 }
 
 let state={...initial};
+const yardUnlocked=()=>Object.hasOwn(state.decor,'roomGlow');
+const locationName=()=>t(state.location==='yard'?'yard':'location');
 let language='ru';
 let introIndex=0;
 const t = key => TEXT[language]?.[key] ?? TEXT.ru[key] ?? '';
@@ -73,6 +87,8 @@ const finale=createFinale({
     ui['finale-title'].textContent=t('finaleGreeting');
     ui['finale-text'].textContent=TASKS.at(-1).speech[language];
     if(stopFinaleBells) audio.playExplosion();
+    ui['finale-continue'].disabled=false;
+    ui['finale-continue'].focus({preventScroll:true});
   }
 });
 
@@ -82,21 +98,17 @@ const room=createRoom({
   onTask(id) {
     const task=currentTask();
     if(task?.id===id) openRepair(task);
-  },
-  onStyle(id) {
-    const task=TASKS.find(item=>item.id===id);
-    open({kind:'style',task,choice:state.decor[id],purchased:true});
   }
 });
 
 function save(){ void platform.saveData(SAVE_KEY, structuredClone(state)); }
 function currentTask(){return TASKS[Object.keys(state.decor).length];}
-function canRepair(task){return Boolean(state.introSeen && !state.friendsScene && task && state.stars>=task.cost);}
+function canRepair(task){return Boolean(state.introSeen && !state.friendsScene && !state.yardPending && task && state.stars>=task.cost);}
 function say(key){
   speaker=key;
   const chapter=TASKS.find(task=>task.id===key);
   const next=currentTask();
-  const line=chapter?.speech[language] ?? next?.lead[language] ?? TASKS.at(-1).speech[language];
+  const line=chapter?.speech[language] ?? next?.label[language] ?? TASKS.at(-1).speech[language];
   ui.speech.hidden=!state.introSeen;
   ui['speech-close'].hidden=!chapter || !next || Boolean(state.friendsScene);
   ui['speech-text'].textContent=line;
@@ -122,7 +134,7 @@ function renderIntro(){
 function finishIntro(){
   if(!ui.intro.open || state.introSeen) return;
   const gift=state.stars===0;
-  if(gift) state.stars=1;
+  if(gift) state.stars=TASKS[0].cost;
   state.introSeen=true;
   state.prologue='tidy';
   save();
@@ -159,25 +171,58 @@ function advanceFriends(){
   const target=ui['room-hotspots'].querySelector('.room-task-marker') || ui.play;
   target.focus({preventScroll:true});
 }
-function openFinale(withSound){
-  ui['finale-title'].textContent=t('finaleMidnight');
-  ui['finale-text'].textContent=t('finaleChimes');
-  finale.start();
-  ui.finale.showModal();
-  ui['finale-continue'].focus({preventScroll:true});
-  if(withSound){
-    audio.unlock();
-    stopFinaleBells=audio.playBells();
-  }
+function openYardIntro(){
+  if(!ui['yard-intro'].open) ui['yard-intro'].showModal();
 }
-function closeFinale(){
-  if(!ui.finale.open) return;
+
+function enterYard(){
+  state.yardPending=false;
+  state.location='yard';
+  save();
+  ui['yard-intro'].close();
+  say(null);header();paintRoom();
+  ui['location-switch'].focus({preventScroll:true});
+}
+
+function renderFinale(){
+  const index=state.finaleFrame;
+  if(index===2){
+    ui['finale-title'].textContent=t('finaleMidnight');
+    ui['finale-text'].textContent=t('finaleChimes');
+    ui['finale-continue'].disabled=true;
+    finale.start();
+    stopFinaleBells=audio.playBells();
+  }else{
+    const canvas=ui['finale-art'];
+    drawAsset(canvas.getContext('2d'),index===0?'room_full':'yard_bg_full',0,0,canvas.width,canvas.height);
+    ui['finale-title'].textContent=t(index===0?'finaleDinner':'finaleYard');
+    ui['finale-text'].textContent=t(index===0?'finaleDinnerText':'finaleYardText');
+  }
+  ui['finale-continue'].textContent=t(index===2?'endless':'introNext');
+}
+
+function openFinale(){
+  if(ui.finale.open) return;
+  renderFinale();
+  ui.finale.showModal();
+  if(!ui['finale-continue'].disabled) ui['finale-continue'].focus({preventScroll:true});
+}
+
+function advanceFinale(){
+  if(!ui.finale.open || ui['finale-continue'].disabled) return;
+  if(state.finaleFrame<2){
+    state.finaleFrame++;
+    save();
+    renderFinale();
+    return;
+  }
   stopFinaleBells?.();
   stopFinaleBells=undefined;
-  state.finalePending=false;
+  state.finaleFrame=-1;
+  state.location='yard';
   save();
   ui.finale.close();
-  say('fireworks');paintRoom();
+  say('fireworks');header();paintRoom();
   ui.play.focus({preventScroll:true});
 }
 function toast(text) {
@@ -201,14 +246,17 @@ function header() {
   ui['progress-label'].textContent=progressText('progress',completed);
   ui['room-progress'].max=TASKS.length;
   ui['room-progress'].value=completed;
-  ui.tasks.disabled=!ready || !state.introSeen || Boolean(state.friendsScene);
-  ui.play.disabled=!ready || !state.introSeen || state.prologue==='tidy' || Boolean(state.friendsScene);
+  ui.tasks.disabled=!ready || !state.introSeen || Boolean(state.friendsScene) || state.yardPending || state.finaleFrame>=0;
+  ui.play.disabled=ui.tasks.disabled || state.prologue==='tidy';
   ui.tasks.classList.toggle('inviting',canDecorate && !ui.tasks.disabled);
   ui.play.classList.toggle('inviting',state.prologue==='play');
   ui['play-level'].textContent=t('level')+' '+number(state.level);
   ui.sound.textContent=state.muted?'♩':'♪';
   ui.sound.setAttribute('aria-pressed',String(state.muted));
   ui.language.textContent=language.toUpperCase();
+  ui['location-switch'].hidden=!yardUnlocked() || state.yardPending || state.finaleFrame>=0;
+  ui['location-switch'].textContent=t(state.location==='yard'?'location':'yard');
+  ui.room.setAttribute('aria-label',locationName());
 }
 function translate(){
   document.documentElement.lang=language;
@@ -223,12 +271,11 @@ function translate(){
   ui.language.setAttribute('aria-label',language==='ru'?'English':'Русский');
   say(speaker);header();paintRoom();
 }
-function paintRoom(changedId){
+function paintRoom(changed){
   const task=currentTask();
-  const names=Object.fromEntries(TASKS.map(item=>[item.id,item.label[language]]));
-  const marker=task && state.introSeen && !state.friendsScene?
-    {id:task.id,label:names[task.id],price:'★ '+number(task.cost),affordable:canRepair(task)}:null;
-  room.update(state.decor,names,marker,changedId);
+  const marker=task && state.introSeen && !state.friendsScene && !state.yardPending?
+    {...task,label:task.label[language],price:'★ '+number(task.cost),affordable:canRepair(task)}:null;
+  room.update(state.decor,marker,state.location,changed);
 }
 function gameplayAllowed(){return ready && activeFocus && !ad && screen==='game' && !finished && !modal;}
 function syncFocus(){
@@ -248,10 +295,12 @@ audio.onFocusChange(focused=>{activeFocus=focused;syncFocus();});
 function tick(now){
   const dt=last?Math.min(45,now-last):0;
   last=now;clock+=dt;
-  if(ui.finale.open) finale.render(dt/1000);
+  if(ui.finale.open){if(state.finaleFrame===2) finale.render(dt/1000);}
   else if(screen==='room'){
     room.render(clock,dt/1000);
     if(state.friendsScene && !room.isRevealing('tree')) openFriends(true);
+    if(state.yardPending && !room.isRevealing('roomGlow')) openYardIntro();
+    if(state.finaleFrame===0 && !room.isRevealing('fireworks')) openFinale();
     if(now-dailyRefresh>=1000){
       dailyRefresh=now;
       ui.daily.classList.toggle('ready',!dailyRemaining());
@@ -311,7 +360,7 @@ function setGuidedMove(move){
   }else ui.board.removeAttribute('aria-describedby');
 }
 function enterLevel(){
-  if(state.prologue==='welcome' || state.prologue==='tidy' || state.friendsScene) return;
+  if(state.prologue==='welcome' || state.prologue==='tidy' || state.friendsScene || state.yardPending || state.finaleFrame>=0) return;
   if(state.prologue==='play'){
     state.prologue='done';
     say(null);
@@ -588,41 +637,21 @@ function updateGiftCountdown(){
   modalText(t('dailyWait')+' '+Math.floor(minutes/60)+' '+t('hr')+' '+minutes%60+' '+t('min'));
 }
 
-function purchase(task,style,purchased=false){
-  const guiding=task.id==='tidy' && state.prologue==='tidy';
-  const messageTask=!purchased && task.id==='tree';
-  const finalTask=!purchased && task.id==='fireworks';
-  if(!purchased){
-    if(currentTask()!==task || !canRepair(task)) return;
-    state.stars-=task.cost;
-  }
-  state.decor[task.id]=style;
-  if(guiding) state.prologue='play';
-  if(messageTask) state.friendsScene='message';
-  if(finalTask) state.finalePending=true;
-  save();header();close();
-  if(!purchased) say(task.id);
-  if(finalTask){
-    paintRoom();
-    openFinale(true);
-    return;
-  }
-  paintRoom(task.id);room.celebrate(task.id);
-  if(guiding){audio.unlock();audio.playChime();}
-  else if(messageTask){
-    audio.unlock();
-    if(!room.isRevealing('tree')) openFriends(true);
-  }
-  else audio.playReward();
-  if(guiding) focusGuide();
-}
-
 function openRepair(task){
   if(currentTask()!==task || !canRepair(task)) return;
-  if(task.styles) open({kind:'style',task,choice:1});
-  else purchase(task,1);
+  const guiding=state.prologue==='tidy';
+  state.stars-=task.cost;
+  state.decor={...state.decor,[task.id]:1};
+  state.location=task.location;
+  if(guiding) state.prologue='play';
+  if(task.id==='tree') state.friendsScene='message';
+  if(task.id==='roomGlow') state.yardPending=true;
+  if(task.id==='fireworks') state.finaleFrame=0;
+  save();header();close();say(task.id);
+  paintRoom(task);
+  audio.playReward();
+  if(guiding) focusGuide();
 }
-
 function renderPlanner(){
   const index=Object.keys(state.decor).length;
   const progressCard=document.createElement('div');
@@ -763,30 +792,12 @@ function renderModal(){
   ui['modal-close'].disabled=ad;
   const boosterView=kind==='booster'||kind==='booster-guide';
   ui['modal-mark'].textContent=boosterView?BOOSTER_GUIDES[view.id].symbol:
-    ({tasks:'▤',style:'✎',win:'★',loss:'❄',daily:'🎁',ranking:'🏆',exit:'⌂'})[kind];
-  ui['modal-title'].textContent=t(boosterView?view.id:({tasks:'tasks',style:'choose',win:'won',loss:'lost',daily:'daily',ranking:'ranking',exit:'exit'})[kind]);
+    ({tasks:'▤',win:'★',loss:'❄',daily:'🎁',ranking:'🏆',exit:'⌂'})[kind];
+  ui['modal-title'].textContent=t(boosterView?view.id:({tasks:'tasks',win:'won',loss:'lost',daily:'daily',ranking:'ranking',exit:'exit'})[kind]);
   if(ad){modalText(t('ad')+'…');return;}
 
   if(kind==='tasks') renderPlanner();
   if(kind==='booster-guide') renderBoosterGuide(view.id);
-  if(kind==='style'){
-    modalText(view.task.label[language]);
-    const options=document.createElement('div');options.className='style-options';
-    view.task.styles[language].forEach((name,index)=>{
-      const style=index+1, option=document.createElement('button');
-      option.className='style-option';
-      option.setAttribute('aria-pressed',String(style===view.choice));
-      option.append(iconFor(ctx=>drawAsset(ctx,view.task.id+'_'+style,0,0,50,50,{contain:true})),name);
-      option.addEventListener('click',()=>{
-        if(view.purchased){purchase(view.task,style,true);return;}
-        view.choice=style;
-        options.querySelectorAll('button').forEach((node,i)=>node.setAttribute('aria-pressed',String(i===index)));
-      });
-      options.append(option);
-    });
-    ui['modal-content'].append(options);
-    if(!view.purchased) button(repairPrice(view.task),()=>purchase(view.task,view.choice),{primary:true,disabled:!canRepair(view.task)});
-  }
   if(kind==='booster'){
     const price=BOOSTERS[view.id];
     modalText(t(state.snowflakes<price?'insufficient':'boosterEmpty'));
@@ -819,7 +830,7 @@ function renderModal(){
   }
   if(kind==='win'){
     showReward(ECONOMY.win*(doubled?2:1),doubled?2:1);
-    button(t('back'),()=>void advert(leaveLevel,false),{primary:true});
+    button(t('returnHome'),()=>void advert(leaveLevel,false),{primary:true});
     button(t(doubled?'doubled':'double'),()=>void advert(()=>{
       if(doubled) return;
       doubled=true;state.stars++;state.snowflakes+=ECONOMY.win;save();header();audio.playReward();
@@ -827,7 +838,7 @@ function renderModal(){
   }
   if(kind==='loss'){
     button(t('retry'),()=>void advert(enterLevel,false),{primary:true});
-    button(t('back'),leaveLevel);
+    button(t('returnHome'),leaveLevel);
     button(snowflakePrice('extraBuy',ECONOMY.extraMoves),()=>grantExtraMoves(ECONOMY.extraMoves),
       {disabled:extraUsed||state.snowflakes<ECONOMY.extraMoves});
     button(t('extra'),()=>void advert(grantExtraMoves),{disabled:extraUsed});
@@ -835,7 +846,7 @@ function renderModal(){
   if(kind==='exit'){
     modalText(t('exitBody'));
     button(t('keep'),close,{primary:true});
-    button(t('back'),leaveLevel);
+    button(t('returnHome'),leaveLevel);
   }
 }
 
@@ -864,8 +875,15 @@ ui['intro-skip'].addEventListener('click',finishIntro);
 ui.intro.addEventListener('cancel',event=>{event.preventDefault();finishIntro();});
 ui['friends-next'].addEventListener('click',advanceFriends);
 ui['friends-scene'].addEventListener('cancel',event=>{event.preventDefault();advanceFriends();});
-ui['finale-continue'].addEventListener('click',closeFinale);
-ui.finale.addEventListener('cancel',event=>{event.preventDefault();closeFinale();});
+ui['location-switch'].addEventListener('click',()=>{
+  if(!yardUnlocked()) return;
+  state.location=state.location==='room'?'yard':'room';
+  save();say(null);header();paintRoom();
+});
+ui['yard-enter'].addEventListener('click',enterYard);
+ui['yard-intro'].addEventListener('cancel',event=>{event.preventDefault();enterYard();});
+ui['finale-continue'].addEventListener('click',advanceFinale);
+ui.finale.addEventListener('cancel',event=>{event.preventDefault();advanceFinale();});
 ui['speech-close'].addEventListener('click',()=>{
   say(null);paintRoom();
   (canRepair(currentTask())?ui.tasks:ui.play).focus({preventScroll:true});
@@ -883,7 +901,7 @@ async function start(){
   ui.play.disabled=ui.tasks.disabled=ui.daily.disabled=ui.ranking.disabled=ui.sound.disabled=ui.language.disabled=true;
   const [saved]=await Promise.all([platform.loadData(SAVE_KEY),preloadAssets()]);
   state=restore(saved);
-  if(state.prologue==='tidy' && saved?.stars!==state.stars) save();
+  if(saved && saved.campaignVersion!==CAMPAIGN_VERSION) save();
   const lang=platform.getLang();
   language=state.language ?? (Object.hasOwn(TEXT,lang)?lang:'en');
   audio.setMuted(state.muted);
@@ -898,7 +916,8 @@ async function start(){
     ui.intro.showModal();
     ui['intro-next'].focus({preventScroll:true});
   }else if(state.friendsScene) openFriends(false);
-  else if(state.finalePending) openFinale(false);
+  else if(state.yardPending) openYardIntro();
+  else if(state.finaleFrame>=0) openFinale();
   else focusGuide();
   platform.ready();syncFocus();
 }

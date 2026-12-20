@@ -19,7 +19,7 @@
       </div>
       <div class="room-progress hud-progress">
         <label for="room-progress" id="progress-label"></label>
-        <progress id="room-progress" max="15" value="0"></progress>
+        <progress id="room-progress" max="24" value="0"></progress>
       </div>
       <nav class="utilities">
         <button class="icon gift" id="daily">🎁</button>
@@ -34,6 +34,7 @@
         <canvas id="room-fx" aria-hidden="true"></canvas>
         <div id="room-hotspots"></div>
       </div>
+      <button class="location-switch" id="location-switch" hidden></button>
       <aside class="speech" id="speech" hidden>
         <canvas width="112" height="112" id="avatar" aria-hidden="true"></canvas>
         <div><strong data-text="hero"></strong><p id="speech-text" aria-live="polite"></p></div>
@@ -111,7 +112,7 @@
     <dialog class="intro-dialog friends-dialog" id="friends-scene" aria-labelledby="friends-title" aria-describedby="friends-message">
       <div class="intro-copy">
         <div class="friends-heading">
-          <span class="friends-envelope" aria-hidden="true">✉</span>
+          <span class="friends-envelope" aria-hidden="true">💬</span>
           <h2 id="friends-title" data-text="friendsTitle"></h2>
         </div>
         <div class="friends-message">
@@ -130,13 +131,20 @@
         </div>
       </div>
     </dialog>
+    <dialog class="intro-dialog" id="yard-intro" aria-labelledby="yard-title" aria-describedby="yard-text">
+      <div class="intro-copy">
+        <h2 id="yard-title" data-text="yard"></h2>
+        <p id="yard-text" data-text="yardIntro"></p>
+        <div class="intro-actions"><button class="primary" id="yard-enter" data-text="yardEnter" autofocus></button></div>
+      </div>
+    </dialog>
     <dialog class="intro-dialog finale-dialog" id="finale" aria-labelledby="finale-title" aria-describedby="finale-text">
-      <canvas id="finale-art" class="intro-art" width="720" height="400" aria-hidden="true"></canvas>
+      <canvas id="finale-art" class="intro-art" width="800" height="450" aria-hidden="true"></canvas>
       <div class="intro-copy">
         <h2 id="finale-title"></h2>
         <p id="finale-text" aria-live="polite"></p>
         <div class="intro-actions">
-          <button class="primary" id="finale-continue" data-text="back" autofocus></button>
+          <button class="primary" id="finale-continue" autofocus></button>
         </div>
       </div>
     </dialog>
