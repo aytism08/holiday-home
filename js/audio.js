@@ -1,91 +1,114 @@
+// MIDI pitches and durations in quarter-note beats. Null denotes a rest.
+// Tchaikovsky, The Nutcracker Suite op. 71a, “Danse de la Fée Dragée”, p. 13.
+// https://s9.imslp.org/files/imglnks/usimg/f/f1/IMSLP57454-PMLP03607-Tchaikovsky_op71_Nutcracker_%28pf%29.pdf#page=13
+// Theme in a lower register, cross-checked against RC Digital’s public-domain transcription.
+// https://piano.rc-digital.it/en/dance-of-the-sugar-plum-fairy.html
+const SUGAR_PLUM = [
+  [[null,.5],[79,.25],[76,.25],[79,.5],[78,.5]],
+  [[75,.5],[76,.5],[74,.25],[74,.25],[74,.5]],
+  [[73,.25],[73,.25],[73,.5],[72,.25],[72,.25],[72,.5]],
+  [[71,.25],[76,.25],[72,.25],[76,.25],[71,.5],[null,.5]],
+  [[null,.5],[67,.25],[64,.25],[67,.5],[66,.5]],
+  [[72,.5],[71,.5],[79,.25],[79,.25],[79,.5]],
+  [[78,.25],[78,.25],[78,.5],[76,.25],[76,.25],[76,.5]],
+  [[75,.25],[78,.25],[76,.25],[78,.25],[75,.5],[null,.5]]
+];
+const SUGAR_PLUM_BASS = [[52,59],[47,43],[45,45],[52,47],[52,59],[45,52],[47,52],[47,54]];
+const SUGAR_PLUM_PADS = [[55,59,64],[55,59,64],[57,64],[55,59,64],
+  [55,59,64],[57,60,64],[54,59,64],[54,57,63]];
+
+// Traditional English carol, public-domain Wikifonia score, bars 1–16.
+// https://gulewqk.saigonocean.com/nhac-co-notes/NQ-html/We%20wish%20you%20a%20merry%20christmas.pdf
+const MERRY_CHRISTMAS = [
+  [[72,1],[72,.5],[74,.5],[72,.5],[71,.5]],
+  [[69,1],[69,1],[69,1]],
+  [[74,1],[74,.5],[76,.5],[74,.5],[72,.5]],
+  [[71,1],[67,1],[67,1]],
+  [[76,1],[76,.5],[77,.5],[76,.5],[74,.5]],
+  [[72,1],[69,1],[67,.5],[67,.5]],
+  [[69,1],[74,1],[71,1]],
+  [[72,2],[67,1]],
+  [[72,1],[72,1],[72,1]],
+  [[71,2],[71,1]],
+  [[72,1],[71,1],[69,1]],
+  [[67,2],[74,1]],
+  [[76,1],[74,1],[72,1]],
+  [[79,1],[67,1],[67,.5],[67,.5]],
+  [[69,1],[74,1],[71,1]],
+  [[72,2],[null,1]]
+];
+const CAROL_HARMONY = ['C','F','D7','G7','E7','Am','Dm','C',
+  'C','Em','D7','G','C','G','D7','C'];
 const CHORDS = {
-  G:[43,55,59,62], D:[38,54,57,62], Em:[40,55,59,64], C:[36,52,55,60],
-  Am:[45,57,60,64], Bm:[47,59,62,66], A:[45,57,61,64],
-  Fsm:[42,54,57,61], Em7:[40,55,59,62], A7:[45,55,61,64]
+  C:[48,55,60,64], F:[41,57,60,65], D7:[50,57,60,66], G7:[43,55,59,65],
+  E7:[40,56,59,62], Am:[45,57,60,64], Dm:[50,57,62,65], Em:[40,55,59,64], G:[43,55,59,62]
 };
 
-function arrange(bpm, harmony, phrases, game=false) {
+function arrange(bpm, beatsPerBar, bars, accompany, pickup) {
   const notes=[];
-  harmony.forEach((name,bar)=>{
-    const beat=bar*4;
-    const [bass,low,mid,high]=CHORDS[name];
-    notes.push({at:beat,pitch:bass,length:game?1.7:3.8,part:'bass'});
-    if(game){
-      notes.push({at:beat+2,pitch:low-12,length:1.35,part:'bass'});
-      for(const offbeat of [.5,2.5]){
-        for(const pitch of [low,mid,high]) notes.push({at:beat+offbeat,pitch,length:.85,part:'harmony'});
-      }
-    }else{
-      for(const [offset,pitch] of [[.5,low],[1,mid],[1.5,high],[2.75,mid]]){
-        notes.push({at:beat+offset,pitch,length:1.65,part:'harmony'});
-      }
-      if([3,7,11,15].includes(bar)) notes.push({at:beat+3,pitch:high+12,length:1.5,part:'bell'});
+  if(pickup) notes.push({at:0,pitch:pickup,length:.86,part:'lead'});
+  bars.forEach((phrase,bar)=>{
+    const downbeat=bar*beatsPerBar+(pickup?1:0);
+    let at=downbeat;
+    for(const [pitch,length] of phrase){
+      if(pitch!==null) notes.push({at,pitch,length:length*.92,part:'lead'});
+      at+=length;
     }
-    for(const [offset,pitch,length] of phrases[bar]) notes.push({at:beat+offset,pitch,length,part:'lead'});
+    accompany(bar,downbeat,notes);
   });
   notes.sort((a,b)=>a.at-b.at);
-  return {beatSeconds:60/bpm, cycle:harmony.length*4, notes};
+  return {beatSeconds:60/bpm,cycle:bars.length*beatsPerBar,notes};
 }
 
 const MUSIC = {
-  room:arrange(66,
-    ['G','D','Em','C','G','Am','D','G','Em','Bm','C','G','Am','Em','D','G'],
-    [
-      [[0,67,1.55],[2,71,.8],[3,74,.9]],
-      [[0,69,1.4],[2,66,1.5]],
-      [[0,67,.9],[1,71,1.55],[3,76,.8]],
-      [[0,72,1.05],[1.5,71,.75],[2.5,67,1.35]],
-      [[.5,62,.65],[1.5,67,1.4],[3.25,69,.65]],
-      [[0,72,1.5],[2,71,.65],[3,69,.85]],
-      [[0,66,.9],[1,69,.9],[2,74,1.6]],
-      [[0,71,1.15],[1.5,67,2.3]],
-      [[0,76,1.2],[1.5,74,.8],[2.5,71,1.35]],
-      [[0,66,1.05],[1.5,69,.8],[2.5,74,1.25]],
-      [[0,72,.9],[1,76,1.25],[2.75,79,1]],
-      [[0,74,1.6],[2,71,.8],[3,67,.8]],
-      [[0,69,1.1],[1.5,72,.9],[2.75,76,.95]],
-      [[0,74,.85],[1,71,1.05],[2.5,67,1.4]],
-      [[0,66,.85],[1,69,.85],[2,74,1.05],[3.25,69,.65]],
-      [[0,71,1.15],[1.5,67,2.3]]
-    ]),
-  game:arrange(102,
-    ['D','A','Bm','Fsm','G','D','Em7','A7','D','G','Bm','A','G','Em7','A7','D'],
-    [
-      [[0,66,.6],[.75,69,.55],[1.5,74,.85],[2.75,73,.5],[3.5,69,.45]],
-      [[0,73,.8],[1.25,71,.55],[2,69,.65],[3,64,.8]],
-      [[0,66,.5],[.75,71,.65],[1.5,74,.6],[2.5,78,1.1]],
-      [[0,76,.7],[1,73,.65],[2,69,.8],[3.25,66,.55]],
-      [[0,67,.65],[.75,71,.6],[1.5,74,.75],[2.5,79,.65],[3.5,74,.45]],
-      [[0,78,.75],[1,76,.55],[1.75,74,.75],[3,69,.85]],
-      [[0,67,.6],[.75,71,.6],[1.5,76,.8],[2.75,74,.5],[3.5,71,.4]],
-      [[0,73,.9],[1.5,69,.85],[3,64,.8]],
-      [[0,74,.6],[.75,78,.65],[1.5,81,.85],[2.75,78,.5],[3.5,76,.45]],
-      [[0,79,.8],[1.25,76,.55],[2,74,.65],[3,71,.8]],
-      [[0,78,.75],[1,74,.6],[1.75,71,.75],[3,66,.8]],
-      [[0,69,.8],[1,73,.55],[1.75,76,.75],[3,73,.8]],
-      [[0,74,.8],[1,71,.75],[2,67,.55],[2.75,71,.55],[3.5,74,.45]],
-      [[0,76,.7],[1,79,.6],[1.75,76,.65],[2.75,74,.6],[3.5,71,.45]],
-      [[0,69,.6],[.75,73,.6],[1.5,76,.85],[2.75,79,.5],[3.5,76,.4]],
-      [[0,78,.75],[1,74,1.2],[2.75,69,.5],[3.5,64,.4]]
-    ],true)
+  room:arrange(88,2,[...SUGAR_PLUM,...SUGAR_PLUM],(bar,at,notes)=>{
+    const phraseBar=bar%SUGAR_PLUM.length;
+    SUGAR_PLUM_BASS[phraseBar].forEach((pitch,beat)=>{
+      notes.push({at:at+beat,pitch,length:.78,part:'bass'});
+    });
+    for(const pitch of SUGAR_PLUM_PADS[phraseBar]){
+      notes.push({at,pitch,length:2.04,part:'pad'});
+    }
+  }),
+  // The anacrusis is shared by the start and the end of the loop.
+  game:arrange(108,3,MERRY_CHRISTMAS,(bar,at,notes)=>{
+    const [bass,low,mid,high]=CHORDS[CAROL_HARMONY[bar]];
+    notes.push({at,pitch:bass,length:1.42,part:'bass'});
+    notes.push({at:at+1,pitch:low,length:.75,part:'harmony'});
+    notes.push({at:at+1,pitch:mid,length:.75,part:'harmony'});
+    if(bar===6 || bar===14){
+      const [dominant,,third,seventh]=CHORDS.G7;
+      for(const pitch of [dominant,third,seventh]) notes.push({at:at+2,pitch,length:.66,part:'harmony'});
+    }else if(bar<MERRY_CHRISTMAS.length-1){
+      notes.push({at:at+2,pitch:high,length:.69,part:'harmony'});
+    }
+  },67)
+};
+
+const MUSIC_LEVEL=.61;
+const MUSIC_CUTOFF={room:1680,game:1850};
+const PARTIALS = {
+  celesta:[0,1,.23,.05,.095,.021],
+  pad:[0,1,.16,.075,.027],
+  marimba:[0,1,.075,.028,.115,.024],
+  piano:[0,1,.28,.113,.045,.015]
 };
 const VOICES = {
   room:{
-    lead:{type:'sine',volume:.062,attack:.085,body:.66,harmonic:.17},
-    harmony:{type:'sine',volume:.031,attack:.12,body:.64,harmonic:.12},
-    bass:{type:'sine',volume:.043,attack:.14,body:.72},
-    bell:{type:'sine',volume:.015,attack:.025,body:.48,harmonic:.12}
+    lead:{timbre:'celesta',volume:.052,attack:.044,body:.60},
+    pad:{timbre:'pad',volume:.011,attack:.28,body:.78},
+    bass:{timbre:'pad',volume:.027,attack:.073,body:.65}
   },
   game:{
-    lead:{type:'triangle',volume:.057,attack:.033,body:.57,harmonic:.10},
-    harmony:{type:'sine',volume:.025,attack:.05,body:.58,harmonic:.11},
-    bass:{type:'sine',volume:.055,attack:.062,body:.65}
+    lead:{timbre:'marimba',volume:.050,attack:.038,body:.57},
+    harmony:{timbre:'piano',volume:.016,attack:.061,body:.62},
+    bass:{timbre:'piano',volume:.029,attack:.078,body:.67}
   }
 };
 
 
 export function createAudio({ documentRef = globalThis.document, windowRef = globalThis.window } = {}) {
-  let context, master, musicBuses, musicTimer, nextNoteAt;
+  let context, master, musicBuses, waves, musicTimer, nextNoteAt;
   let scene='room';
   const cursors={room:0,game:0};
   let muted = false;
@@ -102,10 +125,17 @@ export function createAudio({ documentRef = globalThis.document, windowRef = glo
         master = context.createGain();
         master.gain.value = muted ? 0 : 0.58;
         master.connect(context.destination);
+        waves=Object.fromEntries(Object.entries(PARTIALS).map(([name,imag])=>[
+          name,context.createPeriodicWave(new Float32Array(imag.length),Float32Array.from(imag))
+        ]));
         musicBuses=Object.fromEntries(Object.keys(MUSIC).map(key=>{
           const bus=context.createGain();
-          bus.gain.value=key===scene?1:0;
-          bus.connect(master);
+          const lowpass=context.createBiquadFilter();
+          lowpass.type='lowpass';
+          lowpass.frequency.value=MUSIC_CUTOFF[key];
+          lowpass.Q.value=.55;
+          bus.gain.value=key===scene?MUSIC_LEVEL:0;
+          bus.connect(lowpass).connect(master);
           return [key,bus];
         }));
       } catch { return; }
@@ -115,12 +145,13 @@ export function createAudio({ documentRef = globalThis.document, windowRef = glo
   }
 
   function note(frequency, duration, { delay=0, type='sine', volume=.16, end,
-                                      attack=.025, body, destination=master } = {}) {
+                                      attack=.025, body, wave, destination=master } = {}) {
     if (!context || !master || muted || paused || context.state === 'closed') return;
     const start = context.currentTime + delay;
     const osc = context.createOscillator();
     const gain = context.createGain();
-    osc.type = type;
+    if(wave) osc.setPeriodicWave(wave);
+    else osc.type=type;
     osc.frequency.setValueAtTime(frequency, start);
     if (end) osc.frequency.exponentialRampToValueAtTime(end, start + duration);
     gain.gain.setValueAtTime(0.0001, start);
@@ -150,11 +181,8 @@ export function createAudio({ documentRef = globalThis.document, windowRef = glo
       const duration=event.length*beatSeconds;
       const delay=nextNoteAt-now;
       const destination=musicBuses[scene];
-      note(frequency,duration,{...voice,delay,destination});
-      if(voice.harmonic){
-        note(frequency*2,duration*.56,{delay,attack:voice.attack,body:.48,
-          volume:voice.volume*voice.harmonic,destination});
-      }
+      note(frequency,duration,{volume:voice.volume,attack:voice.attack,body:voice.body,
+        wave:waves[voice.timbre],delay,destination});
       const next=(index+1)%notes.length;
       nextNoteAt+=(notes[next].at-event.at+(next===0?cycle:0))*beatSeconds;
       cursors[scene]=next;
@@ -180,7 +208,7 @@ export function createAudio({ documentRef = globalThis.document, windowRef = glo
     if(!musicBuses) return;
     const now=context.currentTime;
     for(const [key,bus] of Object.entries(musicBuses)){
-      bus.gain.setTargetAtTime(key===scene?1:0,now,.24);
+      bus.gain.setTargetAtTime(key===scene?MUSIC_LEVEL:0,now,.30);
     }
     nextNoteAt=now+.045;
     if(musicTimer!==undefined) scheduleMusic();
