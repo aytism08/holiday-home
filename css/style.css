@@ -82,14 +82,15 @@ h2{font-family:var(--display);font-weight:700}
 .game-heading h2{font-size:clamp(.74rem,3vw,1.4rem);white-space:nowrap}
 .goals-card,.moves-card{display:grid;align-content:center;justify-items:center;gap:.22rem;min-width:0;text-align:center;font-size:clamp(.65rem,2.6vw,.88rem);line-height:1.1}
 .goals-card>strong,.moves-card>span{font-weight:850}
-.moves-card{min-width:clamp(3.1rem,13.5vw,5.3rem);background:linear-gradient(#fff1a3,#ffcf61 52%,#f8b645);color:#683714}
+.moves-card{place-content:center;place-items:center;min-width:clamp(3.1rem,13.5vw,5.3rem);background:linear-gradient(#fff1a3,#ffcf61 52%,#f8b645);color:#683714;line-height:1}
 .moves-card.low{background:linear-gradient(#ffe0ba,#ff9b7e);border-color:#ffe9ba;border-bottom-color:#ae4e3b;color:#721f23}
-.moves-card b{font-size:clamp(1.45rem,6vw,2rem);line-height:.94;font-variant-numeric:tabular-nums}
+.moves-card b{font-size:clamp(1.45rem,6vw,2rem);font-variant-numeric:tabular-nums}
 .battle-hint{grid-column:1/-1;padding:.45rem .62rem;border:1px solid #f4d792;border-bottom:3px solid #a97745;border-radius:.72rem;background:#fff4d1;color:#553923;text-align:center;font-size:clamp(.72rem,2.55vw,.88rem);font-weight:750;line-height:1.28}
 #objectives{display:flex;justify-content:center;flex-wrap:wrap;gap:.24rem}
-.objective{display:flex;align-items:center;gap:.12rem;min-height:1.35rem;padding:.12rem .28rem .12rem .14rem;border:1px solid #dfba7e;border-bottom:2px solid #cc9e61;border-radius:.48rem;background:#fffaf0;color:#54371e;font-size:clamp(.69rem,2.7vw,.91rem);font-variant-numeric:tabular-nums;white-space:nowrap}
-.objective canvas{display:block;width:clamp(1rem,4.6vw,1.55rem);height:auto}
-.objective.complete{background:#e3f6d2;border-color:#9fc184;color:#22623c}
+.objective{display:flex;align-items:center;gap:.22rem;padding:.14rem .38rem .14rem .22rem;border:1px solid #497b6f;border-bottom:2px solid #102721;border-radius:.48rem;background:#1a3630;color:#fff2ce;font-size:clamp(.75rem,2.7vw,.91rem);font-variant-numeric:tabular-nums;white-space:nowrap}
+.objective canvas{display:block;flex:none;width:22px;height:22px}
+.objective.complete{border-color:#6aa78a;border-bottom-color:#102721;color:#b9f4ca}
+.objective.complete b::before{content:"";display:block;width:.62rem;height:.36rem;border:solid currentColor;border-width:0 0 2px 2px;rotate:-45deg;translate:0 -.08rem}
 .board-wrap{grid-row:2;height:100%;width:min(100%,37rem);min-height:0;display:grid;place-items:center;position:relative;container-type:size}
 .board-frame{display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr);width:min(100cqw,100cqh);height:min(100cqw,100cqh);padding:clamp(.28rem,1.6cqw,.9rem);border:2px solid #fff0ae;border-right-color:#e1ac5c;border-bottom-color:#a66f3d;border-radius:clamp(.7rem,2.8cqw,1.6rem);background:linear-gradient(145deg,#ffe9a4,#cc934d 33%,#f5c977 64%,#a66a3c);box-shadow:inset 0 0 0 2px #f7d991}
 #board{width:100%;height:100%;min-width:0;min-height:0;touch-action:none;display:block;border-radius:clamp(.35rem,1.5cqw,.95rem);background:#142831}
@@ -168,7 +169,7 @@ dialog[data-kind="loss"] .modal-mark{background:linear-gradient(#a9e1fa,#508fb9)
   .board-wrap{grid-column:2;grid-row:1;width:100%}
   .game-sidebar{grid-column:1;grid-row:1;align-self:center;display:flex;flex-direction:column;gap:.5rem;width:100%}
   .game-panel{grid-template-columns:1fr}
-  .moves-card{grid-template-columns:auto auto;align-items:center;justify-content:center;gap:.55rem}
+  .moves-card{grid-template-columns:max-content max-content;gap:.55rem}
 }
 
 .location-switch{position:absolute;z-index:3;justify-self:end;align-self:start;margin:4.65rem max(.7rem,env(safe-area-inset-right)) 0 0;padding:.38rem .72rem;border:1px solid #e3bb75;border-radius:1.2rem;background:#184c40;color:#fff1d0;font-size:.83rem;font-weight:800;box-shadow:0 2px 7px #101b25a0}

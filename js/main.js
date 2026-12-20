@@ -1,10 +1,10 @@
 import { createPlatform } from './platform.js';
 import { createAudio } from './audio.js';
-import { preloadAssets, drawAsset, drawIce, drawOrnament } from './assets.js';
+import { preloadAssets } from './assets.js';
 import { generateLevel, TASKS, TEXT, ECONOMY, BOOSTERS, SNOWFLAKE } from './data.js';
 import { createRoom, paintSashaPortrait, showStoryArt } from './room.js';
 import { createFinale } from './finale.js';
-import { Match3, findMove, renderBoard, SIZE, BOOSTER_IMPACT } from './match3.js';
+import { Match3, findMove, renderBoard, renderTargetIcon, SIZE, BOOSTER_IMPACT } from './match3.js';
 
 const platform = createPlatform({ namespace:'holiday_home',leaderboard:'holiday_home' });
 const audio = createAudio();
@@ -399,12 +399,12 @@ function leaveLevel(){
   setGuidedMove(null);
   close();setScreen('room');
 }
-function iconFor(draw, label){
+function targetIcon(target){
   const canvas=document.createElement('canvas');
-  canvas.width=50;canvas.height=50;
-  if(label) canvas.setAttribute('aria-label',label);
-  else canvas.setAttribute('aria-hidden','true');
-  draw(canvas.getContext('2d'));
+  const resolution=22*Math.max(2,Math.ceil(devicePixelRatio));
+  canvas.width=canvas.height=resolution;
+  canvas.setAttribute('aria-hidden','true');
+  renderTargetIcon(canvas.getContext('2d'),target,resolution);
   return canvas;
 }
 function gameHud(){
@@ -414,12 +414,12 @@ function gameHud(){
   ui['moves-card'].classList.toggle('low',model.moves<=5);
   const items=[];
   for(const [color,left] of Object.entries(model.colors)){
-    items.push([t('gems')[color-1],left,ctx=>drawAsset(ctx,'gem_'+color,0,0,50,50)]);
+    items.push([t('gems')[color-1],left,{color:Number(color)}]);
   }
   const config=generateLevel(model.level);
-  if(config.ice?.length) items.push([t('ice'),model.iceLeft,ctx=>drawIce(ctx,7,7,36,2)]);
-  if(config.drops?.length) items.push([t('drop'),model.drops,ctx=>drawOrnament(ctx,0,0,50)]);
-  ui.objectives.replaceChildren(...items.map(([name,left,draw])=>{
+  if(config.ice?.length) items.push([t('ice'),model.iceLeft,{ice:true}]);
+  if(config.drops?.length) items.push([t('drop'),model.drops,{drop:true}]);
+  ui.objectives.replaceChildren(...items.map(([name,left,target])=>{
     const item=document.createElement('span');
     const count=document.createElement('b');
     item.className=left?'objective':'objective complete';
@@ -427,8 +427,8 @@ function gameHud(){
     item.setAttribute('role','group');
     item.setAttribute('aria-label',name+' · '+(left?number(left):t('goalDone')));
     count.setAttribute('aria-hidden','true');
-    count.textContent=left?number(left):'✓';
-    item.append(iconFor(draw),count);
+    count.textContent=left?number(left):'';
+    item.append(targetIcon(target),count);
     return item;
   }));
   for(const id of Object.keys(BOOSTERS)){

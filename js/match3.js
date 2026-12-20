@@ -315,6 +315,52 @@ function tileArtwork(ctx,tile,x,y,size) {
   ctx.stroke();
 }
 
+export function renderTargetIcon(ctx,target,size) {
+  if(!target.ice){
+    tileArtwork(ctx,target,0,0,size);
+    return;
+  }
+
+  ctx.save();
+  ctx.scale(size/22,size/22);
+  const surface=ctx.createLinearGradient(3,2,18,21);
+  surface.addColorStop(0,'#e3fbff');
+  surface.addColorStop(.38,'#80d9f4');
+  surface.addColorStop(1,'#267cac');
+  ctx.beginPath();
+  ctx.moveTo(4,1.5);ctx.lineTo(18,1.5);ctx.lineTo(20.5,4);
+  ctx.lineTo(20.5,18);ctx.lineTo(18,20.5);ctx.lineTo(4,20.5);
+  ctx.lineTo(1.5,18);ctx.lineTo(1.5,4);ctx.closePath();
+  ctx.fillStyle=surface;
+  ctx.fill();
+  ctx.strokeStyle='#f1fcff';
+  ctx.lineWidth=1.3;
+  ctx.stroke();
+
+  ctx.fillStyle='#1f81ad';
+  ctx.beginPath();
+  ctx.moveTo(4,18);ctx.lineTo(17,18);ctx.lineTo(18,17);
+  ctx.lineTo(20,18);ctx.lineTo(18,20);ctx.lineTo(4,20);
+  ctx.lineTo(2,18);ctx.closePath();
+  ctx.fill();
+
+  ctx.lineCap='round';
+  ctx.lineJoin='round';
+  ctx.strokeStyle='#f8fdff';
+  ctx.lineWidth=1.3;
+  ctx.beginPath();
+  ctx.moveTo(4,9);ctx.lineTo(9,4);
+  ctx.moveTo(6,11);ctx.lineTo(12,5);
+  ctx.stroke();
+  ctx.strokeStyle='#d1f5ff';
+  ctx.lineWidth=1;
+  ctx.beginPath();
+  ctx.moveTo(15,7);ctx.lineTo(12,12);ctx.lineTo(15,13.5);ctx.lineTo(16,17);
+  ctx.moveTo(12,12);ctx.lineTo(8,15);
+  ctx.stroke();
+  ctx.restore();
+}
+
 export function renderBoard(ctx, size, model, {selected=-1, cursor=-1, frame, fraction=0, hint, preview, reducedMotion=false} = {}) {
   const step=size/SIZE;
   const id=frame?.effect?.id;
