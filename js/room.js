@@ -22,6 +22,7 @@ export function createRoom({art,effects,hotspots,hud,speech,footer,onTask}){
 
   function ceilingLight(context){
     context.save();
+    context.globalAlpha=1/3;
     context.globalCompositeOperation='screen';
     const wash=context.createLinearGradient(0,0,0,H);
     wash.addColorStop(0,'#ffe2aa85');
@@ -53,7 +54,7 @@ export function createRoom({art,effects,hotspots,hud,speech,footer,onTask}){
     const renovated=indoor && 'wall' in steps;
     if(!renovated){
       const powered=indoor && 'light' in steps;
-      if(powered) context.filter='brightness(1.42) sepia(0.22) saturate(1.04)';
+      if(powered) context.filter='brightness(1.14) sepia(0.073) saturate(1.013)';
       drawAsset(context,indoor?'room_bg_cold':'yard_bg_cold',0,0,W,H);
       if(indoor && !('tidy' in steps)) drawAsset(context,'layer_room_cleanup',0,0,W,H);
       context.filter='none';
