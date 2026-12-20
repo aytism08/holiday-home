@@ -20,21 +20,48 @@ export function createRoom({art,effects,hotspots,hud,speech,footer,onTask}){
     context.setTransform(ratio*scale,0,0,ratio*scale,ratio*left,ratio*top);
   }
 
+  function ceilingLight(context){
+    context.save();
+    context.globalCompositeOperation='screen';
+    const wash=context.createLinearGradient(0,0,0,H);
+    wash.addColorStop(0,'#ffe2aa85');
+    wash.addColorStop(.46,'#ffc07558');
+    wash.addColorStop(1,'#d38e4e38');
+    context.fillStyle=wash;
+    context.fillRect(0,0,W,H);
+    context.globalCompositeOperation='soft-light';
+    for(const [x,y,r,color] of [[300,14,290,'#fff0cbb0'],[67,173,164,'#ffbc7290'],[389,302,175,'#ffd78d98']]){
+      const bloom=context.createRadialGradient(x,y,0,x,y,r);
+      bloom.addColorStop(0,color);
+      bloom.addColorStop(1,'transparent');
+      context.fillStyle=bloom;
+      context.fillRect(x-r,y-r,r*2,r*2);
+    }
+    context.restore();
+  }
+
   function drawScene(context,steps){
     context.setTransform(ratio,0,0,ratio,0,0);
     context.fillStyle=location==='room'?'#302531':'#182939';
     context.fillRect(0,0,width,height);
     transform(context);
     const indoor=location==='room';
+    if(indoor && 'feast' in steps){
+      drawAsset(context,'room_full',0,0,W,H);
+      return;
+    }
     const renovated=indoor && 'wall' in steps;
     if(!renovated){
-      if(indoor && 'light' in steps) context.filter='brightness(1.28) sepia(0.29) saturate(1.16)';
+      const powered=indoor && 'light' in steps;
+      if(powered) context.filter='brightness(1.42) sepia(0.22) saturate(1.04)';
       drawAsset(context,indoor?'room_bg_cold':'yard_bg_cold',0,0,W,H);
       if(indoor && !('tidy' in steps)) drawAsset(context,'layer_room_cleanup',0,0,W,H);
       context.filter='none';
+      if(powered) ceilingLight(context);
     }else drawAsset(context,'layer_room_walls_floor',0,0,W,H);
     for(const [id,name] of chapters[location]){
       if(!(id in steps) || id==='wall' || (id==='fire' && renovated)) continue;
+      if(name==='yard_lantern_unlit' && 'lantern' in steps) continue;
       drawAsset(context,artKey(name),0,0,W,H);
     }
   }
@@ -129,7 +156,7 @@ export function createRoom({art,effects,hotspots,hud,speech,footer,onTask}){
     transform(fx);
     const t=reduced?0:time/1000;
     if(location==='room'){
-      if('roomGlow' in progress){
+      if('feast' in progress){
         snow(t,true);
         glow(288,175,220,'#ffc16c',.10);
       }
@@ -143,14 +170,16 @@ export function createRoom({art,effects,hotspots,hud,speech,footer,onTask}){
     }else{
       if('yardGarlands' in progress){
         snow(t,false);
-        const strength='yardLights' in progress ? .49 : .19;
+        const strength=.3;
         roofLights.forEach(([x,y],i)=>glow(x,y*.845,strength*21,'#ffcc80',strength*(.72+.28*Math.sin(t*3+i))));
       }
-      if('lantern' in progress) glow(150,97,26,'#ffbc66',.23);
-      if('salute' in progress) {
-        glow(462,278,17,'#ffad56',.36+.15*Math.sin(t*5));
-        fx.fillStyle='#ffde93';
-        fx.fillRect(460,276,3,3);
+      if('windows' in progress){
+        glow(196,128,29,'#ffd79a',.12);
+        glow(450,127,50,'#ffd096',.15);
+      }
+      if('lantern' in progress){
+        glow(150,97,43,'#ffbc66',.34);
+        glow(158,300,67,'#ffc17b',.34);
       }
     }
     for(const p of particles){

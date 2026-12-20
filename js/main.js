@@ -21,7 +21,9 @@ const ui = Object.fromEntries([
 ].map(id=>[id,$(id)]));
 
 const SAVE_KEY='progress';
-const CAMPAIGN_VERSION=2;
+const CAMPAIGN_VERSION=3;
+const ROOM_COMPLETE='feast';
+const CAMPAIGN_COMPLETE='yardGarlands';
 const legacyTasks=['tidy','wall','rug','fire','tree','garland','decor','chair','gifts','mantel','snowman','table','feast','clock','fireworks'];
 const BOARD_CENTER=Math.floor((SIZE-1)/2)*(SIZE+1);
 const BOOSTER_GUIDES={
@@ -36,15 +38,16 @@ function restore(saved) {
   const source=saved ?? {};
   const decor={};
   const completed=source.decor ?? {};
-  const legacy=source.campaignVersion!==CAMPAIGN_VERSION;
+  const legacy=(source.campaignVersion ?? 1)<2;
   if(legacy){
     // Preserve the old milestones while rebuilding a contiguous chapter.
     const count=legacyTasks.findIndex(id=>!Object.hasOwn(completed,id));
-    const migrated=[0,3,4,6,7,8,8,9,9,10,11,11,12,13,14,14][count<0?15:count];
+    const migrated=[0,3,4,6,7,8,8,9,9,10,11,11,12,13,13,13][count<0?15:count];
     for(const task of TASKS.slice(0,migrated)) decor[task.id]=1;
   }else{
     for(const task of TASKS){
-      if(!Object.hasOwn(completed,task.id)) break;
+      const oldWindows=source.campaignVersion===2 && task.id==='windows' && Object.hasOwn(completed,'house');
+      if(!oldWindows && !Object.hasOwn(completed,task.id)) break;
       decor[task.id]=1;
     }
   }
@@ -54,21 +57,26 @@ function restore(saved) {
   const stars=Math.max(integer(source.stars),prologue==='tidy'?TASKS[0].cost:0);
   const friendsScene=Object.hasOwn(decor,'tree') && !Object.hasOwn(decor,'decor') &&
     ['message','reaction'].includes(source.friendsScene)?source.friendsScene:null;
+  const roomComplete=Object.hasOwn(decor,ROOM_COMPLETE);
+  const campaignComplete=Object.hasOwn(decor,CAMPAIGN_COMPLETE);
+  const yardPending=roomComplete && (source.yardPending===true || legacy ||
+    (source.campaignVersion===2 && !Object.hasOwn(completed,'roomGlow')));
+  const newlyComplete=source.campaignVersion===2 && !Object.hasOwn(completed,'fireworks');
   return {
     level:integer(source.level,1,1),stars,snowflakes:integer(source.snowflakes,integer(source.coins,ECONOMY.initial)),
     boosters:Object.fromEntries(Object.keys(BOOSTERS).map(id=>[id,integer(source.boosters?.[id],1)])),
     boosterGuides:Object.fromEntries(Object.keys(BOOSTERS).filter(id=>source.boosterGuides?.[id]===true).map(id=>[id,true])),
     score:integer(source.score),lastGift:integer(source.lastGift),introSeen,prologue,firstMatchSeen:source.firstMatchSeen===true,
     campaignVersion:CAMPAIGN_VERSION,friendsScene,
-    yardPending:Object.hasOwn(decor,'roomGlow') && (legacy || source.yardPending===true),
-    location:Object.hasOwn(decor,'roomGlow') && source.location==='yard'?'yard':'room',
-    finaleFrame:Object.hasOwn(decor,'fireworks')?Math.min(2,integer(source.finaleFrame,-1)):-1,
+    yardPending,
+    location:roomComplete && source.location==='yard'?'yard':'room',
+    finaleFrame:campaignComplete?(newlyComplete?0:Math.min(2,integer(source.finaleFrame,-1))):-1,
     muted:Boolean(source.muted),language:Object.hasOwn(TEXT,source.language)?source.language:undefined,decor
   };
 }
 
 let state={...initial};
-const yardUnlocked=()=>Object.hasOwn(state.decor,'roomGlow');
+const yardUnlocked=()=>Object.hasOwn(state.decor,ROOM_COMPLETE);
 const locationName=()=>t(state.location==='yard'?'yard':'location');
 let language='ru';
 let introIndex=0;
@@ -85,7 +93,7 @@ const finale=createFinale({
   canvas:ui['finale-art'],reducedMotion:reduced,
   onMidnight(){
     ui['finale-title'].textContent=t('finaleGreeting');
-    ui['finale-text'].textContent=TASKS.at(-1).speech[language];
+    ui['finale-text'].textContent=t('finaleToast');
     if(stopFinaleBells) audio.playExplosion();
     ui['finale-continue'].disabled=false;
     ui['finale-continue'].focus({preventScroll:true});
@@ -222,7 +230,7 @@ function advanceFinale(){
   state.location='yard';
   save();
   ui.finale.close();
-  say('fireworks');header();paintRoom();
+  say(CAMPAIGN_COMPLETE);header();paintRoom();
   ui.play.focus({preventScroll:true});
 }
 function toast(text) {
@@ -299,8 +307,8 @@ function tick(now){
   else if(screen==='room'){
     room.render(clock,dt/1000);
     if(state.friendsScene && !room.isRevealing('tree')) openFriends(true);
-    if(state.yardPending && !room.isRevealing('roomGlow')) openYardIntro();
-    if(state.finaleFrame===0 && !room.isRevealing('fireworks')) openFinale();
+    if(state.yardPending && !room.isRevealing(ROOM_COMPLETE)) openYardIntro();
+    if(state.finaleFrame===0 && !room.isRevealing(CAMPAIGN_COMPLETE)) openFinale();
     if(now-dailyRefresh>=1000){
       dailyRefresh=now;
       ui.daily.classList.toggle('ready',!dailyRemaining());
@@ -645,8 +653,8 @@ function openRepair(task){
   state.location=task.location;
   if(guiding) state.prologue='play';
   if(task.id==='tree') state.friendsScene='message';
-  if(task.id==='roomGlow') state.yardPending=true;
-  if(task.id==='fireworks') state.finaleFrame=0;
+  if(task.id===ROOM_COMPLETE) state.yardPending=true;
+  if(task.id===CAMPAIGN_COMPLETE) state.finaleFrame=0;
   save();header();close();say(task.id);
   paintRoom(task);
   audio.playReward();

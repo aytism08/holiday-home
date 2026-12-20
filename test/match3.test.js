@@ -29,7 +29,7 @@ test('campaign and endless levels start stable and offer a move', () => {
       assert.ok(game.won || findMove(game.board));
     }
   }
-  assert.equal(TASKS.length,24);
+  assert.equal(TASKS.length,21);
 });
 
 test('an invalid swap restores the board without spending a move', () => {
@@ -146,9 +146,9 @@ test('glove keeps a non-matching swap and can deliver an adjacent ornament', () 
   assert.equal(ornament.moves,12);
 });
 
-test('repair tiers cost 89 stars across the campaign', () => {
-  assert.deepEqual(TASKS.map(task=>task.cost),[2,2,2,2,3,3,3,3,3,4,4,4,4,4,4,4,4,4,5,5,5,5,5,5]);
-  assert.equal(TASKS.reduce((total,task)=>total+task.cost,0),89);
+test('repair tiers cost 75 stars across the campaign', () => {
+  assert.deepEqual(TASKS.map(task=>task.cost),[2,2,2,2,3,3,3,3,4,4,4,4,4,4,4,4,4,4,5,5,5]);
+  assert.equal(TASKS.reduce((total,task)=>total+task.cost,0),75);
 });
 
 test('shuffle preserves ornaments and ice and returns a stable board', () => {

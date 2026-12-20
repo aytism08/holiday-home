@@ -1,32 +1,29 @@
 const stages = [
   ['fire',2,86,74,'🔥','Разжечь огонь в камине','Light the fireplace','Огонь разгорелся. Уже теплее!','The fire is going. It’s warmer already!'],
   ['light',2,50,22,'💡','Починить проводку и включить свет','Fix the wiring and turn on the lights','Свет есть! Теперь видно, сколько здесь пыли.','The lights are on! Now I can see all that dust.'],
-  ['tidy',2,12,15,'🧹','Убрать паутину и расчистить комнату','Clear the cobwebs and tidy the room','Паутины и строительной пыли больше нет.','The cobwebs and renovation dust are gone.'],
+  ['tidy',2,12,15,'🧹','Убрать паутину и строительный мусор','Clear the cobwebs and renovation debris','Паутины и строительной пыли больше нет.','The cobwebs and renovation dust are gone.'],
   ['wall',2,20,40,'🧰','Обновить стены, балки и лакированный паркет','Restore the walls, beams, and varnished floor','Стены и балки обновлены, паркет блестит.','The walls and beams are restored, and the floor is gleaming.'],
   ['curtains',3,32,36,'🪟','Повесить красные бархатные шторы','Hang the red velvet curtains','Золотые подхваты красиво обрамляют окно.','The golden tiebacks frame the window beautifully.'],
   ['rug',3,50,84,'🧶','Постелить новогодний ковёр','Lay out the New Year rug','Вот и первая снежинка в доме!','The first snowflake inside the house!'],
   ['mantel',3,86,48,'🕯️','Украсить каминную полку','Decorate the mantel','Хвоя пахнет лесом, а над огнём висят три носка.','The greenery smells like the woods, and three stockings hang above the fire.'],
   ['tree',3,14,48,'🌲','Поставить пушистую ёлку','Put up the fir tree','Ёлка стоит. Кто там пишет?','The tree’s up. Who’s texting me?'],
-  ['decor',3,14,38,'🌟','Включить гирлянды и развесить игрушки на ёлке','Hang ornaments and light the tree','Огоньки горят, и звезда сияет на верхушке!','The lights are on, and the star shines at the top!'],
+  ['decor',4,14,38,'🌟','Включить гирлянды и развесить игрушки на ёлке','Hang ornaments and light the tree','Огоньки горят, и звезда сияет на верхушке!','The lights are on, and the star shines at the top!'],
   ['gifts',4,13,79,'🎁','Сложить подарки под ёлкой','Put the presents under the tree','Подарки ждут своего часа под ветками.','The presents are tucked under the branches.'],
   ['chair',4,90,75,'🪑','Поставить уютное кресло у камина','Set an armchair by the fireplace','В кресле у огня можно согреться под пледом.','The armchair and its blanket will be perfect by the fire.'],
   ['table',4,50,72,'🪑','Поставить праздничный стол и стулья','Set out the holiday table and chairs','Скатерть расстелена, стулья придвинуты.','The tablecloth is laid and the chairs are in place.'],
   ['feast',4,50,58,'🍽️','Накрыть стол и зажечь свечи','Set the table and light the candles','Оливье, мандарины и закуски готовы. Пора зажечь свечи!','The Olivier salad, mandarins, and snacks are ready. Time to light the candles!'],
-  ['roomGlow',4,50,45,'✨','Финальный уют в гостиной','Add the finishing glow to the living room','В гостиной тепло, а за окном тихо падает снег.','It’s warm in the living room, and snow is falling quietly beyond the window.'],
   ['path',4,50,82,'❄️','Расчистить дорожку и сугробы во дворе','Clear the path and tidy the snowbanks','Теперь к крыльцу можно пройти по камням.','Now there’s a clear stone path to the porch.'],
-  ['house',4,50,45,'🏠','Починить крышу, фасад, окна и забор','Repair the roof, brickwork, windows, and fence','Окна светятся, крыша и забор целы.','The windows glow, and the roof and fence are fixed.'],
-  ['lantern',4,24,42,'💡','Выпрямить и зажечь уличный фонарь','Straighten and light the street lamp','Фонарь освещает дорожку до крыльца.','The lamp lights the way to the porch.'],
+  ['house',4,50,45,'🏠','Починить крышу, фасад, крыльцо и забор','Repair the roof, brickwork, porch, and fence','Крыльцо и забор целы. Фонарь снова стоит ровно.','The porch and fence are repaired. The lamp is standing straight again.'],
+  ['windows',4,74,40,'🪟','Зажечь свет в окнах','Turn on the lights in the windows','В окнах зажёгся тёплый свет.','Warm light shines in the windows.'],
+  ['lantern',4,24,42,'💡','Зажечь уличный фонарь','Light the street lamp','Фонарь освещает дорожку до крыльца.','The lamp lights the way to the porch.'],
   ['wreath',4,50,40,'🎀','Повесить венок на дверь и зажечь фонари крыльца','Hang the wreath and light the porch lanterns','Красный бант виден в свете обоих фонарей.','The red bow catches the light from both lanterns.'],
   ['yardTree',5,11,40,'🌲','Нарядить уличную ель','Decorate the outdoor fir tree','Звезду на ели видно от самого забора.','You can see the star on the fir all the way from the fence.'],
   ['snowmen',5,17,70,'⛄','Слепить семью снеговиков','Build a snowman family','У ели стоят три снеговика в шарфах и шапках.','Three snowmen in hats and scarves are standing by the tree.'],
   ['yardGarlands',5,50,26,'🎄','Украсить крыльцо и забор гирляндами','Decorate the porch and fence with garlands','Гирлянды обвили крыльцо, крышу и забор.','The garlands wrap around the porch, roof, and fence.'],
-  ['yardLights',5,74,44,'✨','Включить праздничную иллюминацию на полную яркость','Turn up the holiday lights','Весь двор сияет в снегопаде.','The whole yard is sparkling in the snowfall.'],
-  ['salute',5,78,72,'🎆','Подготовить праздничный фейерверк во дворе','Prepare the New Year fireworks','Всё готово к полуночи. Дождёмся гостей!','Everything is ready for midnight. Time to welcome the guests!'],
-  ['fireworks',5,50,35,'🕰️','Встретить Новый год под бой курантов','Ring in the New Year','С Новым годом! Как здорово, что мы встречаем его вместе!','Happy New Year! I’m so glad we’re celebrating together!']
 ];
 
 export const TASKS = stages.map(([id,cost,x,y,icon,ru,en,speechRu,speechEn],index) => ({
-  id, cost, x, y, icon, location:index<14?'room':'yard',
+  id, cost, x, y, icon, location:index<13?'room':'yard',
   label:{ru,en}, speech:{ru:speechRu,en:speechEn}
 }));
 
@@ -103,7 +100,7 @@ export const TEXT = {
     finaleDinner:'Гости приехали', finaleDinnerText:'Друзья расселись за накрытым столом у ёлки и камина. «Ты сам всё это сделал, Саша? Здесь так тепло и красиво!» Саша разливает напитки и рассказывает, с чего начался ремонт.',
     finaleYard:'Перед полуночью', finaleYardText:'Компания выходит во двор. Друзья любуются огнями уличной ели и замечают, что у одного из трёх снеговиков шарф Саши.',
     finaleMidnight:'Полночь', finaleChimes:'Все смотрят на небо. Слышен первый удар курантов.',
-    finaleGreeting:'С Новым годом!', endless:'Играть дальше', returnHome:'К дому',
+    finaleGreeting:'С Новым годом!', finaleToast:'Как здорово, что мы встречаем его вместе!', endless:'Играть дальше', returnHome:'К дому',
     taskHint:'Откройте «Задачи» и нажмите «Украсить ★ 2».',
     roomTaskHint:'Выберите дело в «Задачах» или нажмите золотой маркер.',
     storyContinue:'К следующему делу',
@@ -143,7 +140,7 @@ export const TEXT = {
     finaleDinner:'The guests arrive', finaleDinnerText:'Everyone gathers around the festive table by the tree and fireplace. “You did all this yourself, Sasha? It’s so warm and beautiful!” Sasha pours the drinks and tells them how the renovation began.',
     finaleYard:'Just before midnight', finaleYardText:'Everyone heads outside to admire the shining fir and the lanterns. One of the friends spots Sasha’s scarf on a snowman.',
     finaleMidnight:'Midnight', finaleChimes:'Everyone looks up at the sky. The clock begins to strike.',
-    finaleGreeting:'Happy New Year!', endless:'Keep playing', returnHome:'Back to the house',
+    finaleGreeting:'Happy New Year!', finaleToast:'I’m so glad we’re celebrating together!', endless:'Keep playing', returnHome:'Back to the house',
     taskHint:'Open Tasks and choose “Decorate ★ 2.”',
     roomTaskHint:'Pick a task in the planner or tap the gold marker.',
     storyContinue:'Back to the next task',
