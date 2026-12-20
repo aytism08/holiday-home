@@ -30,11 +30,11 @@ export function createRoom({art,effects,hotspots,hud,speech,footer,onTask}){
     if(!renovated){
       if(indoor && 'light' in steps) context.filter='brightness(1.28) sepia(0.29) saturate(1.16)';
       drawAsset(context,indoor?'room_bg_cold':'yard_bg_cold',0,0,W,H);
-      if(indoor && 'tidy' in steps) drawAsset(context,'layer_room_cleanup',0,0,W,H);
+      if(indoor && !('tidy' in steps)) drawAsset(context,'layer_room_cleanup',0,0,W,H);
       context.filter='none';
     }else drawAsset(context,'layer_room_walls_floor',0,0,W,H);
     for(const [id,name] of chapters[location]){
-      if(!(id in steps) || id==='wall' || id==='tidy') continue;
+      if(!(id in steps) || id==='wall' || (id==='fire' && renovated)) continue;
       drawAsset(context,artKey(name),0,0,W,H);
     }
   }

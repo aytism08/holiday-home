@@ -1,6 +1,6 @@
 export const chapters={
   room:[
-    ['fire','room_fire'],['tidy','room_cleanup'],['wall','room_walls_floor'],
+    ['fire','room_fire'],['wall','room_walls_floor'],
     ['curtains','room_curtains'],['rug','room_rug'],['mantel','room_mantel'],
     ['tree','room_tree_unlit'],['decor','room_tree'],['gifts','room_gifts'],
     ['chair','room_armchair'],['table','room_table_empty'],['feast','room_table_food'],
@@ -14,5 +14,6 @@ export const chapters={
 };
 export const artKey=name=>name.endsWith('_full')?name:'layer_'+name;
 export const SCENE_ASSETS=[
-  'room_bg_cold','yard_bg_cold',...Object.values(chapters).flat().map(([,name])=>artKey(name))
+  'room_bg_cold','yard_bg_cold','layer_room_cleanup',
+  ...Object.values(chapters).flat().map(([,name])=>artKey(name))
 ];
