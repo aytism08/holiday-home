@@ -1,111 +1,59 @@
-// MIDI pitches and durations in quarter-note beats. Null denotes a rest.
-// Tchaikovsky, The Nutcracker Suite op. 71a, “Danse de la Fée Dragée”, p. 13.
-// https://s9.imslp.org/files/imglnks/usimg/f/f1/IMSLP57454-PMLP03607-Tchaikovsky_op71_Nutcracker_%28pf%29.pdf#page=13
-// Theme in a lower register, cross-checked against RC Digital’s public-domain transcription.
-// https://piano.rc-digital.it/en/dance-of-the-sugar-plum-fairy.html
-const SUGAR_PLUM = [
-  [[null,.5],[79,.25],[76,.25],[79,.5],[78,.5]],
-  [[75,.5],[76,.5],[74,.25],[74,.25],[74,.5]],
-  [[73,.25],[73,.25],[73,.5],[72,.25],[72,.25],[72,.5]],
-  [[71,.25],[76,.25],[72,.25],[76,.25],[71,.5],[null,.5]],
-  [[null,.5],[67,.25],[64,.25],[67,.5],[66,.5]],
-  [[72,.5],[71,.5],[79,.25],[79,.25],[79,.5]],
-  [[78,.25],[78,.25],[78,.5],[76,.25],[76,.25],[76,.5]],
-  [[75,.25],[78,.25],[76,.25],[78,.25],[75,.5],[null,.5]]
+const BEATS_PER_BAR=4;
+// MIDI voicings keep E in the upper voice for a gentle change between chords.
+const CHORDS=[
+  [48,55,59,64], // Cmaj7
+  [45,55,60,64], // Am7
+  [41,57,60,64], // Fmaj7
+  [43,59,62,64]  // G6
 ];
-const SUGAR_PLUM_BASS = [[52,59],[47,43],[45,45],[52,47],[52,59],[45,52],[47,52],[47,54]];
-const SUGAR_PLUM_PADS = [[55,59,64],[55,59,64],[57,64],[55,59,64],
-  [55,59,64],[57,60,64],[54,59,64],[54,57,63]];
 
-// Traditional English carol, public-domain Wikifonia score, bars 1–16.
-// https://gulewqk.saigonocean.com/nhac-co-notes/NQ-html/We%20wish%20you%20a%20merry%20christmas.pdf
-const MERRY_CHRISTMAS = [
-  [[72,1],[72,.5],[74,.5],[72,.5],[71,.5]],
-  [[69,1],[69,1],[69,1]],
-  [[74,1],[74,.5],[76,.5],[74,.5],[72,.5]],
-  [[71,1],[67,1],[67,1]],
-  [[76,1],[76,.5],[77,.5],[76,.5],[74,.5]],
-  [[72,1],[69,1],[67,.5],[67,.5]],
-  [[69,1],[74,1],[71,1]],
-  [[72,2],[67,1]],
-  [[72,1],[72,1],[72,1]],
-  [[71,2],[71,1]],
-  [[72,1],[71,1],[69,1]],
-  [[67,2],[74,1]],
-  [[76,1],[74,1],[72,1]],
-  [[79,1],[67,1],[67,.5],[67,.5]],
-  [[69,1],[74,1],[71,1]],
-  [[72,2],[null,1]]
-];
-const CAROL_HARMONY = ['C','F','D7','G7','E7','Am','Dm','C',
-  'C','Em','D7','G','C','G','D7','C'];
-const CHORDS = {
-  C:[48,55,60,64], F:[41,57,60,65], D7:[50,57,60,66], G7:[43,55,59,65],
-  E7:[40,56,59,62], Am:[45,57,60,64], Dm:[50,57,62,65], Em:[40,55,59,64], G:[43,55,59,62]
-};
-
-function arrange(bpm, beatsPerBar, bars, accompany, pickup) {
+function arrange(bpm, addBar){
   const notes=[];
-  if(pickup) notes.push({at:0,pitch:pickup,length:.86,part:'lead'});
-  bars.forEach((phrase,bar)=>{
-    const downbeat=bar*beatsPerBar+(pickup?1:0);
-    let at=downbeat;
-    for(const [pitch,length] of phrase){
-      if(pitch!==null) notes.push({at,pitch,length:length*.92,part:'lead'});
-      at+=length;
-    }
-    accompany(bar,downbeat,notes);
+  CHORDS.forEach(([root,low,mid,high],bar)=>{
+    addBar(notes,bar*BEATS_PER_BAR,root,[low,mid,high],bar);
   });
   notes.sort((a,b)=>a.at-b.at);
-  return {beatSeconds:60/bpm,cycle:bars.length*beatsPerBar,notes};
+  return {beatSeconds:60/bpm,cycle:CHORDS.length*BEATS_PER_BAR,notes};
 }
 
 const MUSIC = {
-  room:arrange(88,2,[...SUGAR_PLUM,...SUGAR_PLUM],(bar,at,notes)=>{
-    const phraseBar=bar%SUGAR_PLUM.length;
-    SUGAR_PLUM_BASS[phraseBar].forEach((pitch,beat)=>{
-      notes.push({at:at+beat,pitch,length:.78,part:'bass'});
+  room:arrange(75,(notes,at,root,chord,bar)=>{
+    notes.push({at,pitch:root,length:3.85,part:'bass'});
+    chord.forEach((pitch,index)=>{
+      notes.push({at:at+index*.07,pitch,length:3.9,part:'keys'});
     });
-    for(const pitch of SUGAR_PLUM_PADS[phraseBar]){
-      notes.push({at,pitch,length:2.04,part:'pad'});
-    }
+    if(bar===2) notes.push({at:at+2.75,pitch:chord[2]+12,length:1.65,part:'bell'});
   }),
-  // The anacrusis is shared by the start and the end of the loop.
-  game:arrange(108,3,MERRY_CHRISTMAS,(bar,at,notes)=>{
-    const [bass,low,mid,high]=CHORDS[CAROL_HARMONY[bar]];
-    notes.push({at,pitch:bass,length:1.42,part:'bass'});
-    notes.push({at:at+1,pitch:low,length:.75,part:'harmony'});
-    notes.push({at:at+1,pitch:mid,length:.75,part:'harmony'});
-    if(bar===6 || bar===14){
-      const [dominant,,third,seventh]=CHORDS.G7;
-      for(const pitch of [dominant,third,seventh]) notes.push({at:at+2,pitch,length:.66,part:'harmony'});
-    }else if(bar<MERRY_CHRISTMAS.length-1){
-      notes.push({at:at+2,pitch:high,length:.69,part:'harmony'});
+  game:arrange(96,(notes,at,root,chord)=>{
+    for(const beat of [0,2]) notes.push({at:at+beat,pitch:root,length:1.35,part:'bass'});
+    for(const beat of [0,2.5]){
+      for(const pitch of chord) notes.push({at:at+beat,pitch,length:1.16,part:'keys'});
     }
-  },67)
+    notes.push({at:at+1.5,pitch:chord[0],length:.82,part:'mallet'});
+    notes.push({at:at+3.25,pitch:chord[1],length:.69,part:'mallet'});
+  })
 };
 
-const MUSIC_LEVEL=.61;
-const MUSIC_CUTOFF={room:1680,game:1850};
+const MUSIC_LEVEL=.55;
+const MUSIC_CUTOFF={room:1200,game:1450};
 const PARTIALS = {
-  celesta:[0,1,.23,.05,.095,.021],
-  pad:[0,1,.16,.075,.027],
-  marimba:[0,1,.075,.028,.115,.024],
-  piano:[0,1,.28,.113,.045,.015]
+  keys:[0,1,.22,.067,.024,.009],
+  bass:[0,1,.13,.031],
+  bell:[0,1,.16,.04,.087],
+  marimba:[0,1,.06,.025,.073]
 };
 const VOICES = {
   room:{
-    lead:{timbre:'celesta',volume:.052,attack:.044,body:.60},
-    pad:{timbre:'pad',volume:.011,attack:.28,body:.78},
-    bass:{timbre:'pad',volume:.027,attack:.073,body:.65}
+    keys:{timbre:'keys',volume:.031,attack:.16,body:.67},
+    bass:{timbre:'bass',volume:.027,attack:.18,body:.72},
+    bell:{timbre:'bell',volume:.011,attack:.072,body:.42}
   },
   game:{
-    lead:{timbre:'marimba',volume:.050,attack:.038,body:.57},
-    harmony:{timbre:'piano',volume:.016,attack:.061,body:.62},
-    bass:{timbre:'piano',volume:.029,attack:.078,body:.67}
+    keys:{timbre:'keys',volume:.021,attack:.081,body:.55},
+    bass:{timbre:'bass',volume:.029,attack:.095,body:.60},
+    mallet:{timbre:'marimba',volume:.029,attack:.050,body:.39}
   }
 };
-
 
 export function createAudio({ documentRef = globalThis.document, windowRef = globalThis.window } = {}) {
   let context, master, musicBuses, waves, musicTimer, nextNoteAt;
