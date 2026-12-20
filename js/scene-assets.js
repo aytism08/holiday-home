@@ -2,7 +2,7 @@ export const chapters={
   room:[
     ['fire','room_fire'],['wall','room_walls_floor'],
     ['curtains','room_curtains'],['rug','room_rug'],['mantel','room_mantel'],
-    ['tree','room_tree_unlit'],['decor','room_tree'],['gifts','room_gifts'],
+    ['tree','room_tree'],['gifts','room_gifts'],
     ['chair','room_armchair'],['table','room_table_empty']
   ],
   yard:[

@@ -8,7 +8,17 @@ const reduced=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matche
 const flakes=Array.from({length:100},(_,i)=>[(i*137)%W,(i*83)%H,9+i%13, .55+i%5*.28]);
 const roofLights=[[219,102],[238,80],[259,60],[279,40],[301,26],[324,44],[349,64],[373,83],[396,102],
   [413,78],[444,78],[474,81],[501,80],[529,78],[555,75],[237,93],[266,89],[302,88],[337,88],[363,91]];
-const treeLights=[[78,52],[72,82],[93,91],[66,116],[105,115],[82,138],[43,153],[126,161],[100,176],[51,192],[78,211],[130,220]];
+const treeLights=[
+  [84.4,75],[97.5,80.3],[90.8,84],[82.5,93.4],
+  [53.6,106.2],[63.8,117],[75.8,119.3],[84.8,118.9],[89.2,117.4],[96,112.2],[103.5,105.4],
+  [38.6,157.2],[41.2,161.3],[57.4,162.4],[66.4,159.1],[72.4,156.4],[80.6,154.6],
+  [87.4,149.7],[95.6,147.1],[102,144.1],[110.6,138.1],
+  [113.6,177.8],[123,177.1],[118.5,180.1],[110.2,183.1],[102.4,186.1],
+  [90.8,194.3],[83.2,194.3],[73.5,195.4],[61.5,193.2],
+  [22.1,205.6],[33.4,211.6],[39,217.6],[49.5,215],[59.6,219.1],[71.6,221.3],
+  [75.4,213.8],[85.5,216.8],[91.1,212.7],[101.2,224.3],[108.4,224.7],
+  [118.5,220.6],[123.4,218],[131.6,210.8],[136.1,206.7],[138,217.2]
+];
 
 export function paintSashaPortrait(canvas){
   drawAsset(canvas.getContext('2d'),'sasha_avatar',0,0,canvas.width,canvas.height);
@@ -95,7 +105,12 @@ export function createRoom({art,effects,hotspots,hud,speech,footer,onTask}){
     for(const [id,name] of chapters[location]){
       if(!(id in steps) || id==='wall' || (id==='fire' && renovated)) continue;
       if(name==='yard_lantern_unlit' && 'lantern' in steps) continue;
-      drawAsset(context,artKey(name),0,0,W,H);
+      if(name==='room_tree'){
+        context.save();
+        context.imageSmoothingQuality='high';
+        drawAsset(context,artKey(name),0,0,W,H);
+        context.restore();
+      }else drawAsset(context,artKey(name),0,0,W,H);
     }
   }
 
@@ -234,8 +249,13 @@ export function createRoom({art,effects,hotspots,hud,speech,footer,onTask}){
         const fade=reveal?.id==='fire'?reveal.elapsed/duration:1;
         firelight.style.opacity=String(fade*(.86+.06*Math.sin(t*5)));
       }
-      if('decor' in progress){
-        treeLights.forEach(([x,y],i)=>glow(x,y*.845,7,'#ffd583',.18+.14*Math.sin(t*3+i)));
+      if('decor' in progress && !('feast' in progress)){
+        glow(81,50,22,'#ffab38',.55);
+        treeLights.forEach(([x,y],i)=>{
+          const pulse=.76+.20*Math.sin(t*3+i);
+          glow(x,y,7,'#ffb13a',pulse);
+          glow(x,y,2.2,'#fff4bf',pulse);
+        });
       }
     }else{
       if('yardGarlands' in progress){
@@ -273,7 +293,7 @@ export function createRoom({art,effects,hotspots,hud,speech,footer,onTask}){
       particles=[];
       location=nextLocation;
     }
-    if(changed && changed.location===location && !reduced){
+    if(changed && changed.id!=='decor' && changed.location===location && !reduced){
       reveal={before:progress,elapsed:0,id:changed.id};
       drawScene(previousCtx,progress);
       particles=Array.from({length:32},()=>({
