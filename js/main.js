@@ -2,7 +2,7 @@ import { createPlatform } from './platform.js';
 import { createAudio } from './audio.js';
 import { preloadAssets, drawAsset, drawIce, drawOrnament } from './assets.js';
 import { generateLevel, TASKS, TEXT, ECONOMY, BOOSTERS, SNOWFLAKE } from './data.js';
-import { createRoom, paintPostcard } from './room.js';
+import { createRoom, showStoryArt } from './room.js';
 import { createFinale } from './finale.js';
 import { Match3, findMove, renderBoard, SIZE, BOOSTER_IMPACT } from './match3.js';
 
@@ -13,7 +13,7 @@ const ui = Object.fromEntries([
   'topbar','room','game','stars','stars-value','snowflakes','snowflakes-value','ranking','daily','language','sound','room-art','room-fx','room-hotspots',
   'intro','intro-art','intro-text','intro-count','intro-next','intro-skip',
   'friends-scene','friends-reaction','friends-reaction-text','friends-avatar','friends-next',
-  'location-switch','yard-intro','yard-art','yard-enter','finale','finale-art','finale-title','finale-text','finale-continue',
+  'location-switch','yard-intro','yard-art','yard-enter','finale','finale-art','finale-title','finale-count','finale-text','finale-continue',
   'speech','speech-text','avatar','speech-close','room-actions','tasks','task-badge','task-hint','play','play-level','board','combo','objectives',
   'moves','moves-card','level-title','back','modal','modal-title','modal-content','modal-actions','modal-close',
   ...Object.keys(BOOSTERS).flatMap(id=>[id,id+'-count']),
@@ -93,7 +93,6 @@ const finale=createFinale({
   canvas:ui['finale-art'],reducedMotion:reduced,
   onMidnight(){
     ui['finale-title'].textContent=t('finaleGreeting');
-    ui['finale-text'].textContent=t('finaleToast');
     if(stopFinaleBells) audio.playExplosion();
     ui['finale-continue'].disabled=false;
     ui['finale-continue'].focus({preventScroll:true});
@@ -132,10 +131,8 @@ function focusGuide(){
 }
 function renderIntro(){
   const slides=t('introSlides');
-  const canvas=ui['intro-art'],ctx=canvas.getContext('2d');
-  ctx.clearRect(0,0,canvas.width,canvas.height);
-  drawAsset(ctx,'intro_'+(introIndex+1),0,0,canvas.width,canvas.height,{contain:true});
-  ui['intro-count'].textContent=number(introIndex+1)+' / '+number(slides.length);
+  showStoryArt(ui['intro-art'],'intro_'+(introIndex+1));
+  ui['intro-count'].textContent=(introIndex+1)+'/'+slides.length;
   ui['intro-text'].textContent=slides[introIndex];
   ui['intro-next'].textContent=t(introIndex===slides.length-1?'introEnter':'introNext');
 }
@@ -182,8 +179,8 @@ function advanceFriends(){
 }
 function openYardIntro(){
   if(ui['yard-intro'].open) return;
-  paintPostcard(ui['yard-art'],'scene_yard_intro');
   ui['yard-intro'].showModal();
+  showStoryArt(ui['yard-art'],'scene_yard_intro');
 }
 
 function enterYard(){
@@ -197,14 +194,15 @@ function enterYard(){
 
 function renderFinale(){
   const index=state.finaleFrame;
+  showStoryArt(ui['finale-art'],'ending_'+(index+1));
+  ui['finale-count'].textContent=(index+1)+'/3';
   if(index===2){
     ui['finale-title'].textContent=t('finaleMidnight');
-    ui['finale-text'].textContent=t('finaleChimes');
+    ui['finale-text'].textContent=t('finaleToast');
     ui['finale-continue'].disabled=true;
     finale.start();
     stopFinaleBells=audio.playBells();
   }else{
-    paintPostcard(ui['finale-art'],index===0?'ending_1':'ending_2');
     ui['finale-title'].textContent=t(index===0?'finaleDinner':'finaleYard');
     ui['finale-text'].textContent=t(index===0?'finaleDinnerText':'finaleYardText');
   }
@@ -213,8 +211,8 @@ function renderFinale(){
 
 function openFinale(){
   if(ui.finale.open) return;
-  renderFinale();
   ui.finale.showModal();
+  renderFinale();
   if(!ui['finale-continue'].disabled) ui['finale-continue'].focus({preventScroll:true});
 }
 
@@ -938,8 +936,8 @@ async function start(){
   }
   ui.daily.disabled=ui.ranking.disabled=ui.sound.disabled=ui.language.disabled=false;
   if(!state.introSeen){
-    renderIntro();
     ui.intro.showModal();
+    renderIntro();
     ui['intro-next'].focus({preventScroll:true});
   }else if(state.friendsScene) openFriends(false);
   else if(state.yardPending) openYardIntro();

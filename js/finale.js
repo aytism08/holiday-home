@@ -1,4 +1,4 @@
-import { paintPostcard } from './room.js';
+import { paintStoryArt } from './room.js';
 
 const MIDNIGHT=2.65;
 const TAIL=6.2;
@@ -14,22 +14,22 @@ export function createFinale({canvas,onMidnight,reducedMotion=false}){
 
   function draw(){
     const {width,height}=canvas;
-    paintPostcard(canvas,'ending_3');
+    paintStoryArt(canvas,'ending_3');
     const time=elapsed-MIDNIGHT;
     if(time<0) return;
     for(const [delay,x,y,r,color] of bursts){
       const age=reducedMotion ? .36 : (time%TAIL)-delay;
       if(age<0 || age>1.45) continue;
       const phase=age/1.45;
-      const distance=r*(1-(1-phase)**3);
+      const distance=r*(width/800)*(1-(1-phase)**3);
       ctx.strokeStyle=color;
       ctx.globalAlpha=1-phase;
-      ctx.lineWidth=1.6;
+      ctx.lineWidth=width/500;
       for(let i=0;i<26;i++){
         const angle=i*Math.PI/13+delay;
         const radius=distance*(.54+i%5*.12);
         const dx=Math.cos(angle)*radius,dy=Math.sin(angle)*radius;
-        const px=x*width+dx,py=y*height+dy+29*phase**2;
+        const px=x*width+dx,py=y*height+dy+height*.064*phase**2;
         ctx.beginPath();
         ctx.moveTo(px-dx*.2,py-dy*.2);
         ctx.lineTo(px,py);
