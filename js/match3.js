@@ -11,6 +11,9 @@ const swap = (board,a,b) => { [board[a],board[b]]=[board[b],board[a]]; };
 const unit = value => Math.max(0,Math.min(1,value));
 const smooth = value => value*value*(3-2*value);
 export const BOOSTER_IMPACT = {hammer:.52,cross:.42};
+const IDLE_HINT_DELAY=4500;
+const POPUP_DURATION=740;
+const SELECTION_DURATION=280;
 
 function crossCells(index){
   const cells=new Set();
@@ -167,6 +170,16 @@ export class Match3 {
     yield* this.resolve(groups,direct,[b,a]);
   }
 
+  canActivate(index) {
+    return valid(index) && this.moves>0 && !this.won && Boolean(this.board[index]?.special);
+  }
+
+  *activate(index) {
+    if(!this.canActivate(index)) return;
+    this.moves--;
+    yield* this.resolve([],new Map([[index,0]]),[]);
+  }
+
   canHammer(index) {
     return valid(index) && this.moves>0 && !this.won && Boolean(this.ice[index] || (this.board[index] && !this.board[index].drop));
   }
@@ -205,34 +218,37 @@ export class Match3 {
         const anchor=order.find(index=>cells.has(index)&&!this.board[index].special);
         if(anchor!==undefined) created.set(anchor,{color:special==='ball'?0:this.board[anchor].color,special});
       }
-      let exploded=direct.size>1;
+      const blasts=[];
       for(const index of cleared){
         const tile=this.board[index];
         if(!tile?.special) continue;
-        exploded=true;
-        if(tile.special==='row') for(let j=0;j<SIZE;j++) cleared.add(row(index)*SIZE+j);
-        if(tile.special==='column') for(let j=0;j<SIZE;j++) cleared.add(j*SIZE+col(index));
-        if(tile.special==='burst'){
-          for(let j=0;j<CELLS;j++) if(Math.abs(row(index)-row(j))<=1 && Math.abs(col(index)-col(j))<=1) cleared.add(j);
-        }
-        if(tile.special==='ball'){
-          const wanted=direct.get(index) || 1+Math.floor(this.random()*6);
-          this.board.forEach((other,j)=>{if(other?.color===wanted) cleared.add(j);});
-        }
+        const wanted=tile.special==='ball'?(direct.get(index)||1+Math.floor(this.random()*6)):tile.color;
+        const targets=specialTargets(this.board,index,tile.special,wanted);
+        blasts.push({index,kind:tile.special,color:wanted,targets});
+        targets.forEach(target=>cleared.add(target));
       }
       const impact=combo===1?effect:undefined;
-      yield {type:'clear',cells:cleared,combo,exploded,duration:impact?(impact.id==='hammer'?720:850):210,effect:impact};
+      let points=groups.length*70;
+      for(const index of cleared){
+        if(this.ice[index]) points+=12;
+        const tile=this.board[index];
+        if(tile && !tile.drop) points+=10;
+      }
+      points*=combo;
+      const exploded=direct.size>1 || blasts.length>0;
+      const duration=impact?(impact.id==='hammer'?720:850):blasts.length?460:300;
+      yield {type:'clear',cells:cleared,combo,exploded,duration,effect:impact,blasts,created,points};
+      this.score+=points;
       for(const index of cleared){
         const tile=this.board[index];
-        if(this.ice[index]) { this.ice[index]--;this.score+=12*combo; }
+        if(this.ice[index]) this.ice[index]--;
         if(tile?.drop) continue;
         if(this.colors[tile?.color]>0) this.colors[tile.color]--;
-        if(tile) this.score+=10*combo;
         this.board[index]=created.get(index) || null;
       }
 
       const delta=this.gravity();
-      yield {type:'fall',delta,duration: Math.min(330,175+25*Math.max(0,...delta.values())/SIZE)};
+      yield {type:'fall',delta,duration:Math.min(355,205+25*Math.max(0,...delta.values())/SIZE)};
       yield* this.collectOrnaments(combo);
       groups=findMatches(this.board);
       direct=new Map();
@@ -295,24 +311,173 @@ export class Match3 {
   }
 }
 
+function specialTargets(board,index,kind,color){
+  if(kind==='row') return Array.from({length:SIZE},(_,i)=>row(index)*SIZE+i);
+  if(kind==='column') return Array.from({length:SIZE},(_,i)=>i*SIZE+col(index));
+  if(kind==='ball') return board.flatMap((tile,i)=>tile?.color===color?[i]:[]);
+  const targets=[];
+  for(let y=Math.max(0,row(index)-1);y<=Math.min(SIZE-1,row(index)+1);y++){
+    for(let x=Math.max(0,col(index)-1);x<=Math.min(SIZE-1,col(index)+1);x++){
+      targets.push(y*SIZE+x);
+    }
+  }
+  return targets;
+}
+
+export class BoardFeedback {
+  selected=-1;
+  selectionAge=SELECTION_DURATION;
+  idleAge=0;
+  idleMove=null;
+  popup=null;
+
+  resetIdle(){
+    this.idleAge=0;
+    this.idleMove=null;
+  }
+
+  showClear(frame){
+    this.popup={age:0,points:frame.points,combo:frame.combo,exploded:frame.exploded};
+    this.resetIdle();
+  }
+
+  advance(model,dt,selected,mayHint,reducedMotion){
+    let redraw=false;
+    if(selected!==this.selected){
+      this.selected=selected;
+      this.selectionAge=0;
+      redraw=true;
+    }
+    if(selected>=0 && this.selectionAge<SELECTION_DURATION && dt>0){
+      this.selectionAge+=dt;
+      redraw ||= !reducedMotion;
+    }
+    if(this.popup && dt>0){
+      this.popup.age+=dt;
+      if(this.popup.age>=POPUP_DURATION) this.popup=null;
+      redraw=true;
+    }
+    if(!mayHint){
+      redraw ||= Boolean(this.idleMove);
+      this.resetIdle();
+    }else{
+      const previous=this.idleAge;
+      this.idleAge+=dt;
+      if(previous<IDLE_HINT_DELAY && this.idleAge>=IDLE_HINT_DELAY){
+        const preferredColor=Number(Object.keys(model.colors).find(color=>model.colors[color]>0));
+        this.idleMove=findMove(model.board,preferredColor);
+        redraw ||= Boolean(this.idleMove);
+      }
+      redraw ||= Boolean(this.idleMove && !reducedMotion && dt>0);
+    }
+    return redraw;
+  }
+}
+
 const colors=['#ffd783','#ef827c','#a3e6ff','#ffc179','#e4ac85','#a1eac1','#d8adf7'];
 
 function tileArtwork(ctx,tile,x,y,size) {
-  if(tile.drop){drawOrnament(ctx,x,y,size);return;}
-  if(tile.special==='ball'){
-    drawOrnament(ctx,x,y,size);
-    ctx.strokeStyle='#d6f5ff';
-    ctx.lineWidth=size*.09;
-    ctx.beginPath();ctx.arc(x+size*.5,y+size*.53,size*.36,0,Math.PI*2);ctx.stroke();
-  }else drawAsset(ctx,'gem_'+tile.color,x,y,size,size);
-  if(!tile.special || tile.special==='ball') return;
-  ctx.strokeStyle='#fff5c4';
-  ctx.lineWidth=size*.046;
-  ctx.beginPath();
-  if(tile.special==='row'){ctx.moveTo(x+size*.14,y+size*.52);ctx.lineTo(x+size*.86,y+size*.52);}
-  if(tile.special==='column'){ctx.moveTo(x+size*.5,y+size*.14);ctx.lineTo(x+size*.5,y+size*.86);}
-  if(tile.special==='burst'){ctx.arc(x+size*.5,y+size*.52,size*.34,0,2*Math.PI);}
-  ctx.stroke();
+  if(tile.drop) drawOrnament(ctx,x,y,size);
+  else if(tile.special) drawPowerup(ctx,tile,x,y,size);
+  else drawAsset(ctx,'gem_'+tile.color,x,y,size,size);
+}
+
+function drawPowerup(ctx,{special,color},x,y,size){
+  ctx.save();
+  ctx.translate(x+size/2,y+size/2);
+  ctx.scale(size,size);
+  if(special==='row' || special==='column'){
+    if(special==='column') ctx.rotate(Math.PI/2);
+    const shell=ctx.createLinearGradient(0,-.2,0,.2);
+    shell.addColorStop(0,'#fff2c6');
+    shell.addColorStop(.25,colors[color]);
+    shell.addColorStop(1,'#8f4143');
+    polygon(ctx,'#44283b',[[-.47,0],[-.25,-.23],[.25,-.23],[.47,0],[.25,.23],[-.25,.23]]);
+    polygon(ctx,shell,[[-.44,0],[-.24,-.19],[.24,-.19],[.44,0],[.24,.18],[-.24,.18]]);
+    polygon(ctx,'#a84b3b',[[-.16,-.18],[-.06,-.18],[.13,.18],[.03,.18]]);
+    strokeLine(ctx,'#fff2c6',.035,-.17,-.13,.19,-.13);
+    for(const side of [-1,1]){
+      ctx.save();
+      ctx.scale(side,1);
+      polygon(ctx,'#fff5b7',[[.2,-.12],[.36,0],[.2,.12],[.24,0]]);
+      ctx.restore();
+    }
+  }else{
+    const ball=special==='ball';
+    const body=ctx.createRadialGradient(-.16,-.19,.03,0,0,.44);
+    body.addColorStop(0,ball?'#fffae0':'#ffd5aa');
+    body.addColorStop(.31,ball?'#a9f3ff':colors[color]);
+    body.addColorStop(.67,ball?'#9460e8':'#a13951');
+    body.addColorStop(1,ball?'#33215c':'#361d38');
+    ctx.beginPath();
+    ctx.arc(0,.025,.365,0,Math.PI*2);
+    ctx.fillStyle=body;
+    ctx.fill();
+    ctx.strokeStyle=ball?'#f2dbff':colors[color];
+    ctx.lineWidth=.042;
+    ctx.stroke();
+    if(ball){
+      for(let i=0;i<4;i++){
+        ctx.save();
+        ctx.rotate(i*Math.PI/4);
+        ctx.beginPath();
+        ctx.ellipse(0,0,.32,.13,0,0,Math.PI*2);
+        ctx.strokeStyle=colors[i+1];
+        ctx.lineWidth=.028;
+        ctx.stroke();
+        ctx.restore();
+      }
+      polygon(ctx,'#fffce0',[[0,-.18],[.045,-.045],[.18,0],[.045,.045],[0,.18],
+                            [-.045,.045],[-.18,0],[-.045,-.045]]);
+    }else{
+      polygon(ctx,'#f6b34f',[[-.15,-.28],[-.08,-.39],[.13,-.39],[.18,-.27]]);
+      strokeLine(ctx,'#ffe6a2',.04,.04,-.36,.21,-.46);
+      polygon(ctx,'#fff28f',[[.23,-.53],[.255,-.46],[.34,-.435],[.255,-.41],
+                            [.23,-.34],[.205,-.41],[.12,-.435],[.205,-.46]]);
+      strokeLine(ctx,'#ffca67',.045,-.14,.15,.14,.15);
+    }
+  }
+  ctx.restore();
+}
+
+const TILE_STAMP_SIZE=144;
+const TILE_STAMP_PAD=14;
+const tileStamps=new Map();
+
+function drawBoardTile(ctx,tile,x,y,size){
+  if(!ctx.canvas?.ownerDocument){
+    tileArtwork(ctx,tile,x,y,size);
+    return;
+  }
+  const key=tile.drop?'drop':tile.special==='ball'?'ball':tile.special+'-'+tile.color;
+  let stamp=tileStamps.get(key);
+  if(!stamp){
+    const makeCanvas=()=>{
+      const canvas=ctx.canvas.ownerDocument.createElement('canvas');
+      canvas.width=canvas.height=TILE_STAMP_SIZE;
+      return canvas;
+    };
+    const artwork=makeCanvas();
+    const draw=artwork.getContext('2d');
+    const inner=TILE_STAMP_SIZE-2*TILE_STAMP_PAD;
+    tileArtwork(draw,tile,TILE_STAMP_PAD,TILE_STAMP_PAD,inner);
+    const gloss=draw.createLinearGradient(0,TILE_STAMP_PAD,0,TILE_STAMP_PAD+inner*.58);
+    gloss.addColorStop(0,'#fffdfabc');
+    gloss.addColorStop(.58,'#fffdf846');
+    gloss.addColorStop(1,'#fffdf800');
+    draw.globalCompositeOperation='source-atop';
+    draw.fillStyle=gloss;
+    draw.fillRect(0,0,TILE_STAMP_SIZE,TILE_STAMP_SIZE);
+    stamp=makeCanvas();
+    const shadow=stamp.getContext('2d');
+    shadow.shadowColor='#0a1826ba';
+    shadow.shadowBlur=8;
+    shadow.shadowOffsetY=5;
+    shadow.drawImage(artwork,0,0);
+    tileStamps.set(key,stamp);
+  }
+  const pad=size*TILE_STAMP_PAD/(TILE_STAMP_SIZE-2*TILE_STAMP_PAD);
+  ctx.drawImage(stamp,x-pad,y-pad,size+2*pad,size+2*pad);
 }
 
 export function renderTargetIcon(ctx,target,size) {
@@ -361,16 +526,22 @@ export function renderTargetIcon(ctx,target,size) {
   ctx.restore();
 }
 
-export function renderBoard(ctx, size, model, {selected=-1, cursor=-1, frame, fraction=0, hint, preview, reducedMotion=false} = {}) {
+export function renderBoard(ctx,size,model,{
+  selected=-1,cursor=-1,frame,fraction=0,hint,preview,feedback,language='ru',reducedMotion=false
+} = {}){
   const step=size/SIZE;
   const id=frame?.effect?.id;
   const impact=BOOSTER_IMPACT[id] ?? 0;
   const blast=unit((fraction-impact)/(1-impact));
   const transfer=id==='glove'?smooth(unit((fraction-.17)/.66)):0;
+  const idle=!frame && !hint && !preview?feedback?.idleMove:null;
+  const idlePhase=idle?Math.max(0,feedback.idleAge-IDLE_HINT_DELAY)/1000:0;
+  const shimmer=reducedMotion ? .5 : .48-.38*Math.cos(idlePhase*4.8);
   ctx.clearRect(0,0,size,size);
   ctx.save();
-  if(id==='hammer' && !reducedMotion){
-    const shake=Math.sin(blast*32)*(1-blast)**3*step*.075;
+  if(!reducedMotion && (id==='hammer' || (frame?.type==='clear' && frame.combo>=3))){
+    const strength=id==='hammer' ? .075 : Math.min(.085,.043+(frame.combo-3)*.012);
+    const shake=Math.sin(blast*32)*(1-blast)**3*step*strength;
     ctx.translate(shake,-shake*.4);
   }
   for(let i=0;i<CELLS;i++){
@@ -379,16 +550,22 @@ export function renderBoard(ctx, size, model, {selected=-1, cursor=-1, frame, fr
     ctx.fillRect(x+step*.035,y+step*.035,step*.93,step*.93);
     const ice=model.ice[i]+Number(!reducedMotion && frame?.type==='chip' && frame.cells.has(i) && fraction<impact);
     if(ice) drawIce(ctx,x+step*.035,y+step*.035,step*.93,ice);
+    if(idle?.includes(i)){
+      ctx.strokeStyle='rgba(255,224,148,'+shimmer*.8+')';
+      ctx.lineWidth=step*.045;
+      ctx.strokeRect(x+step*.088,y+step*.088,step*.824,step*.824);
+    }
     if(!preview && (i===selected || i===cursor)){
       ctx.strokeStyle=i===selected?'#ffdc92':'#c0e5e7';
       ctx.lineWidth=Math.max(2,step*.045);
       ctx.strokeRect(x+step*.065,y+step*.065,step*.87,step*.87);
     }
   }
-  const easing=reducedMotion?1:id==='glove'?transfer:frame?.type==='fall'?fraction*fraction:1-(1-fraction)**3;
+  const easing=reducedMotion?1:id==='glove'?transfer:frame?.type==='fall'?unit(fraction/.78)**2:1-(1-fraction)**3;
   for(let i=0;i<CELLS;i++){
     const mixed=id==='shuffle' && !reducedMotion;
     const oldTiles=mixed && fraction<.5;
+    const newPowerup=frame?.created?.get(i);
     const tile=oldTiles?frame.effect.before[i]:model.board[i];
     if(!tile) continue;
     const delta=frame?.delta?.get(i)||0;
@@ -400,7 +577,7 @@ export function renderBoard(ctx, size, model, {selected=-1, cursor=-1, frame, fr
       else x-=Math.sign(delta)*arc*step;
     }
     const hit=(frame?.type==='clear' || frame?.type==='chip') && frame.cells.has(i);
-    const pop=hit && frame.type==='clear' && !tile.drop;
+    const pop=hit && frame.type==='clear' && !tile.drop && !reducedMotion;
     let edge=step*(pop ? .04+blast*.28 : .04);
     ctx.globalAlpha=pop ? 1-blast*.95 : frame?.type==='shuffle' && !id ? .45+fraction*.55 : 1;
     if(mixed && !tile.drop){
@@ -413,21 +590,169 @@ export function renderBoard(ctx, size, model, {selected=-1, cursor=-1, frame, fr
       edge+=step*.32*pull;
       ctx.globalAlpha=1-.88*pull;
     }
-    tileArtwork(ctx,tile,x+edge,y+edge,step-edge*2);
-    if(hit && !frame.effect){
-      ctx.globalAlpha=1-fraction;
-      ctx.fillStyle=frame.type==='chip'?'#b8edff':colors[tile.color||0];
-      for(let j=0;j<6;j++){
-        const angle=j*Math.PI/3+i, distance=step*(.15+fraction*.45);
-        const dot=step*(.07-fraction*.04);
-        ctx.fillRect(x+step*.5+Math.cos(angle)*distance,y+step*.5+Math.sin(angle)*distance,dot,dot);
-      }
+    let stretch=1;
+    let tilt=0;
+    if(!reducedMotion && !frame && i===selected){
+      const phase=unit((feedback?.selectionAge ?? SELECTION_DURATION)/SELECTION_DURATION);
+      stretch=1+.06*smooth(phase)+.13*Math.sin(phase*2.7*Math.PI)*(1-phase)**2;
+    }
+    if(!reducedMotion && frame?.type==='fall' && delta){
+      const landing=unit((fraction-.76)/.24);
+      stretch+=.13*Math.sin(landing*2*Math.PI)*(1-landing);
+    }
+    if(!reducedMotion && idle?.includes(i)){
+      tilt=Math.sin(idlePhase*7)*.065*shimmer*(i===idle[0]?1:-1);
+      stretch+=shimmer*.045;
+    }
+    const tileSize=(step-edge*2)*stretch;
+    if(tilt){
+      ctx.save();
+      ctx.translate(x+step/2,y+step/2);
+      ctx.rotate(tilt);
+      drawBoardTile(ctx,tile,-tileSize/2,-tileSize/2,tileSize);
+      ctx.restore();
+    }else drawBoardTile(ctx,tile,x+(step-tileSize)/2,y+(step-tileSize)/2,tileSize);
+    if(newPowerup && (reducedMotion || blast>.42)){
+      const appear=reducedMotion?1:smooth(unit((blast-.42)/.37));
+      const stamp=step*(.46+appear*.47);
+      ctx.globalAlpha=appear;
+      drawBoardTile(ctx,newPowerup,x+(step-stamp)/2,y+(step-stamp)/2,stamp);
     }
   }
   ctx.globalAlpha=1;
+  if(frame?.type==='clear'){
+    drawClearEffects(ctx,step,model,frame,reducedMotion ? .35 : blast);
+  }
+  if(idle) drawIdleShimmer(ctx,step,idle,shimmer,idlePhase,reducedMotion);
   if(hint) drawMoveHint(ctx,step,hint);
   if(preview) drawBoosterPreview(ctx,step,model,preview);
   if(frame?.effect) drawBoosterEffect(ctx,step,frame.effect,reducedMotion ? (impact||.5)+.1 : fraction,easing,reducedMotion);
+  ctx.restore();
+  if(feedback?.popup) drawComboPopup(ctx,size,feedback.popup,language,reducedMotion);
+}
+
+function sparkle(ctx,x,y,r,color){
+  polygon(ctx,color,[[x,y-r],[x+r*.24,y-r*.21],[x+r*.72,y],
+                     [x+r*.24,y+r*.21],[x,y+r],[x-r*.24,y+r*.21],
+                     [x-r*.72,y],[x-r*.24,y-r*.21]]);
+}
+
+function drawClearEffects(ctx,step,model,frame,phase){
+  if(phase<=0 || phase>=1) return;
+  ctx.save();
+  ctx.scale(step,step);
+  ctx.lineCap='round';
+  const reach=1-(1-phase)**2;
+  for(const index of frame.cells){
+    const x=col(index)+.5,y=row(index)+.5;
+    const tint=colors[model.board[index]?.color || 0];
+    ctx.globalAlpha=.72*(1-phase)**1.4;
+    ctx.strokeStyle=tint;
+    ctx.lineWidth=.085-.05*phase;
+    ctx.beginPath();
+    ctx.arc(x,y,.13+reach*.67,0,Math.PI*2);
+    ctx.stroke();
+    for(let i=0;i<5;i++){
+      const angle=index*.91+i*2.39996+frame.combo*.27;
+      const distance=reach*(.38+i*.18);
+      const px=x+Math.cos(angle)*distance,py=y+Math.sin(angle)*distance+.44*phase**2;
+      const radius=(.05+i%3*.027)*(1-phase*.48);
+      ctx.globalAlpha=(1-phase)**.72;
+      if(i%2) sparkle(ctx,px,py,radius,i===3?'#fff5ba':tint);
+      else strokeLine(ctx,tint,radius*.45,px,py,px-Math.cos(angle)*radius,py-Math.sin(angle)*radius);
+    }
+  }
+  for(const blast of frame.blasts ?? []) drawPowerupBlast(ctx,blast,phase);
+  ctx.restore();
+}
+
+function drawPowerupBlast(ctx,{index,kind,color,targets},phase){
+  const x=col(index)+.5,y=row(index)+.5;
+  const power=(1-phase)**.8;
+  ctx.globalAlpha=power;
+  if(kind==='row' || kind==='column'){
+    const horizontal=kind==='row';
+    const axis=horizontal?x:y;
+    const reach=smooth(unit(phase*4))*SIZE;
+    for(const side of [-1,1]){
+      const length=Math.min(reach,side<0?axis:SIZE-axis);
+      const dx=horizontal?side:0,dy=horizontal?0:side;
+      strokeLine(ctx,'#e9522c',.48*power+.05,x,y,x+dx*length,y+dy*length);
+      strokeLine(ctx,'#ffb33d',.28*power+.04,x,y,x+dx*length,y+dy*length);
+      strokeLine(ctx,'#fff7c4',.095,x,y,x+dx*length,y+dy*length);
+      for(let i=1;i<=10;i++){
+        const advance=length*i/10;
+        const scatter=Math.sin(i*2.4+side)*(.17+phase*.53);
+        sparkle(ctx,x+dx*advance-dy*scatter,y+dy*advance+dx*scatter,.055+(i%3)*.024,'#ffe58c');
+      }
+    }
+  }else if(kind==='ball'){
+    const reach=smooth(unit(phase*3));
+    for(const target of targets){
+      const tx=x+(col(target)+.5-x)*reach,ty=y+(row(target)+.5-y)*reach;
+      strokeLine(ctx,colors[color],.17*power+.04,x,y,tx,ty);
+      strokeLine(ctx,'#fff9df',.049,x,y,tx,ty);
+      sparkle(ctx,tx,ty,.14,colors[color]);
+    }
+    sparkle(ctx,x,y,.38*power+.13,'#fffbe4');
+  }else{
+    const radius=.26+1.95*smooth(unit(phase*1.7));
+    const flash=ctx.createRadialGradient(x,y,0,x,y,radius);
+    flash.addColorStop(0,'#fff3ba');
+    flash.addColorStop(.45,'#ffac438c');
+    flash.addColorStop(1,'#ed562600');
+    ctx.fillStyle=flash;
+    ctx.fillRect(x-radius,y-radius,radius*2,radius*2);
+    ctx.strokeStyle='#ffcc72';
+    ctx.lineWidth=.10*power+.03;
+    ctx.beginPath();ctx.arc(x,y,radius*.8,0,Math.PI*2);ctx.stroke();
+    for(let i=0;i<12;i++){
+      const angle=i*Math.PI/6;
+      sparkle(ctx,x+Math.cos(angle)*radius,y+Math.sin(angle)*radius,.17*power,'#ffe6a2');
+    }
+  }
+}
+
+function drawIdleShimmer(ctx,step,move,opacity,phase,reducedMotion){
+  ctx.save();
+  ctx.scale(step,step);
+  ctx.globalAlpha=opacity;
+  const offset=reducedMotion?0:Math.sin(phase*3.2)*.12;
+  for(const index of move){
+    sparkle(ctx,col(index)+.73+offset,row(index)+.29,.16,'#fff2ba');
+    sparkle(ctx,col(index)+.24,row(index)+.67-offset,.084,'#fff6cf');
+  }
+  ctx.restore();
+}
+
+function drawComboPopup(ctx,size,{age,points,combo,exploded},language,reducedMotion){
+  const phase=unit(age/POPUP_DURATION);
+  const russian=language==='ru';
+  let title='';
+  if(combo>=4) title=russian?'Невероятно!':'Incredible!';
+  else if(combo===3 || (combo===1 && exploded)) title=russian?'Отлично!':'Excellent!';
+  else if(combo===2) title=russian?'Комбо ×2!':'Combo ×2!';
+  const y=size*(.23-(reducedMotion?0:.071*smooth(phase)));
+  const emphasis=reducedMotion?1:1+.1*Math.sin(Math.PI*smooth(unit(phase*5)));
+  const fontSize=size*(title ? .069 : .077)*emphasis;
+  ctx.save();
+  ctx.globalAlpha=reducedMotion?1:Math.min(1,.50+phase*9,(1-phase)*5);
+  ctx.textAlign='center';
+  ctx.textBaseline='middle';
+  ctx.lineJoin='round';
+  ctx.strokeStyle='#392314';
+  ctx.fillStyle='#ffe08a';
+  ctx.lineWidth=size*.012;
+  ctx.font='900 '+fontSize+'px system-ui, sans-serif';
+  const label=title || '+'+points;
+  ctx.strokeText(label,size/2,y);
+  ctx.fillText(label,size/2,y);
+  if(title){
+    ctx.font='850 '+size*.047+'px system-ui, sans-serif';
+    ctx.lineWidth=size*.008;
+    ctx.strokeText('+'+points,size/2,y+fontSize*.84);
+    ctx.fillText('+'+points,size/2,y+fontSize*.84);
+  }
   ctx.restore();
 }
 

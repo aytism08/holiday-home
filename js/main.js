@@ -4,7 +4,7 @@ import { preloadAssets } from './assets.js';
 import { generateLevel, TASKS, TEXT, ECONOMY, BOOSTERS, SNOWFLAKE } from './data.js';
 import { createRoom, paintSashaPortrait, showStoryArt } from './room.js';
 import { createFinale } from './finale.js';
-import { Match3, findMove, renderBoard, renderTargetIcon, SIZE, BOOSTER_IMPACT } from './match3.js';
+import { BoardFeedback, Match3, findMove, renderBoard, renderTargetIcon, SIZE, BOOSTER_IMPACT } from './match3.js';
 
 const platform = createPlatform({ namespace:'holiday_home',leaderboard:'holiday_home' });
 const audio = createAudio();
@@ -82,6 +82,7 @@ let language='ru';
 let introIndex=0;
 const t = key => TEXT[language]?.[key] ?? TEXT.ru[key] ?? '';
 let model, screen='room', modal, speaker, animation, frame, elapsed=0, boardPx=0, boardRatio=1;
+let boardFeedback;
 let guidedMove=null;
 let selected=-1, cursor=-1, hovered=-1, pressed=null, activeBooster=null, finished=false, doubled=false, extraUsed=false;
 let activeFocus = !document.hidden && document.hasFocus();
@@ -328,15 +329,19 @@ function tick(now){
     }
   }
   if(screen==='game' && model){
-    if(frame && gameplayAllowed()){
+    const playing=gameplayAllowed();
+    if(frame && playing){
       elapsed+=dt;
       if(elapsed>=frame.duration) nextAnimation();
       dirty=true;
     }
+    const mayHint=playing && !animation && !guidedMove && !activeBooster && !pressed;
+    dirty=boardFeedback.advance(model,playing?dt:0,selected,mayHint,reduced) || dirty;
     if(dirty && boardPx){
       renderBoard(ui.board.getContext('2d'),boardPx,model,{
         selected,cursor,frame,fraction:frame?Math.min(1,elapsed/frame.duration):0,
-        hint:animation?null:guidedMove,preview:boosterPreview(),reducedMotion:reduced
+        hint:animation?null:guidedMove,preview:boosterPreview(),feedback:boardFeedback,
+        language,reducedMotion:reduced
       });
       dirty=false;
     }
@@ -387,15 +392,17 @@ function enterLevel(){
   }
   generation++;
   model=new Match3(generateLevel(state.level));
+  boardFeedback=new BoardFeedback();
   model.level=state.level;
   const targetColor=Number(Object.keys(model.colors)[0]);
   setGuidedMove(model.level===1 && !state.firstMatchSeen?findMove(model.board,targetColor):null);
   selected=cursor=hovered=-1;pressed=null;activeBooster=null;finished=false;doubled=false;extraUsed=false;
   animation=frame=null; ui.combo.textContent='';
+  ui.combo.classList.add('visually-hidden');
   close(); setScreen('game'); gameHud();dirty=true;
 }
 function leaveLevel(){
-  generation++;model=animation=frame=null;
+  generation++;model=animation=frame=boardFeedback=null;
   setGuidedMove(null);
   close();setScreen('room');
 }
@@ -459,6 +466,7 @@ function nextAnimation(){
   }
   else if(frame.type==='swap') audio.playSwap();
   if(frame.type==='clear'){
+    boardFeedback.showClear(frame);
     if(guidedMove && !state.firstMatchSeen){
       state.firstMatchSeen=true;
       save();
@@ -540,7 +548,9 @@ ui.board.addEventListener('pointerdown',event=>{
   const index=cell(event);
   if(index<0) return;
   pressed={index,x:event.clientX,y:event.clientY,id:event.pointerId,swipe:null};
-  if(activeBooster){hovered=index;dirty=true;}
+  boardFeedback.resetIdle();
+  if(activeBooster) hovered=index;
+  dirty=true;
   ui.board.setPointerCapture(event.pointerId);
 });
 ui.board.addEventListener('pointermove',event=>{
@@ -574,12 +584,18 @@ ui.board.addEventListener('pointerup',event=>{
   if(next===null) hit(gesture.index);
   else if(next>=0) swapTiles(gesture.index,next);
 });
+ui.board.addEventListener('dblclick',event=>{
+  if(!canPlay() || activeBooster || guidedMove) return;
+  const index=cell(event);
+  if(model.canActivate(index)) playAnimation(model.activate(index));
+});
 ui.board.addEventListener('keydown',event=>{
   const keys={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};
   const delta=keys[event.key];
   if(!delta && event.key!=='Enter' && event.key!==' ') return;
   event.preventDefault();
   if(!canPlay()) return;
+  boardFeedback.resetIdle();
   if(cursor<0) cursor=activeBooster?(hovered>=0?hovered:BOARD_CENTER):(guidedMove?.[0] ?? 0);
   hovered=-1;
   if(delta){
