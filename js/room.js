@@ -30,19 +30,16 @@ export function createRoom({art,effects,hotspots,hud,speech,footer,onTask}){
     context.lineTo(192,197);
     context.closePath();
     context.clip('evenodd');
-    for(const [mode,ceiling,wall,floor] of [
-      ['overlay',.76,.68,.72],
-      ['screen',.21,.16,.12],
-      ['multiply',.12,.19,.24]
-    ]){
-      context.globalCompositeOperation=mode;
-      const wash=context.createLinearGradient(0,0,0,H);
-      wash.addColorStop(0,`rgba(255, 170, 65, ${ceiling})`);
-      wash.addColorStop(.52,`rgba(255, 170, 65, ${wall})`);
-      wash.addColorStop(1,`rgba(255, 170, 65, ${floor})`);
-      context.fillStyle=wash;
-      context.fillRect(0,0,W,H);
-    }
+    context.filter='sepia(0.85) saturate(1.7) hue-rotate(-16deg) brightness(1.08)';
+    drawAsset(context,'room_bg_cold',0,0,W,H);
+    context.filter='none';
+    context.globalCompositeOperation='screen';
+    const wash=context.createLinearGradient(0,0,0,H);
+    wash.addColorStop(0,'rgba(255, 142, 65, 0.27)');
+    wash.addColorStop(.52,'rgba(255, 112, 51, 0.24)');
+    wash.addColorStop(1,'rgba(255, 114, 46, 0.19)');
+    context.fillStyle=wash;
+    context.fillRect(0,0,W,H);
     context.restore();
   }
 
@@ -60,8 +57,8 @@ export function createRoom({art,effects,hotspots,hud,speech,footer,onTask}){
     if(!renovated){
       const powered=indoor && 'light' in steps;
       drawAsset(context,indoor?'room_bg_cold':'yard_bg_cold',0,0,W,H);
-      if(indoor && !('tidy' in steps)) drawAsset(context,'layer_room_cleanup',0,0,W,H);
       if(powered) ceilingLight(context);
+      if(indoor && !('tidy' in steps)) drawAsset(context,'layer_room_cleanup',0,0,W,H);
     }else drawAsset(context,'layer_room_walls_floor',0,0,W,H);
     for(const [id,name] of chapters[location]){
       if(!(id in steps) || id==='wall' || (id==='fire' && renovated)) continue;
