@@ -1,4 +1,4 @@
-import { drawAsset } from './assets.js';
+import { paintPostcard } from './room.js';
 
 const MIDNIGHT=2.65;
 const TAIL=6.2;
@@ -14,7 +14,7 @@ export function createFinale({canvas,onMidnight,reducedMotion=false}){
 
   function draw(){
     const {width,height}=canvas;
-    drawAsset(ctx,'yard_bg_full',0,0,width,height);
+    paintPostcard(canvas,'ending_3');
     const time=elapsed-MIDNIGHT;
     if(time<0) return;
     for(const [delay,x,y,r,color] of bursts){

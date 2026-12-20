@@ -10,6 +10,14 @@ const roofLights=[[219,102],[238,80],[259,60],[279,40],[301,26],[324,44],[349,64
   [413,78],[444,78],[474,81],[501,80],[529,78],[555,75],[237,93],[266,89],[302,88],[337,88],[363,91]];
 const treeLights=[[78,52],[72,82],[93,91],[66,116],[105,115],[82,138],[43,153],[126,161],[100,176],[51,192],[78,211],[130,220]];
 
+export function paintPostcard(canvas,slot){
+  const ctx=canvas.getContext('2d');
+  const {width,height}=canvas;
+  ctx.fillStyle='#182939';
+  ctx.fillRect(0,0,width,height);
+  drawAsset(ctx,slot,0,0,width,height,{contain:true});
+}
+
 export function createRoom({art,effects,hotspots,hud,speech,footer,onTask}){
   const ctx=art.getContext('2d'), fx=effects.getContext('2d');
   const previousCanvas=document.createElement('canvas');

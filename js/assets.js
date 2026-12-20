@@ -4,7 +4,13 @@ const base = new URL('../assets/', import.meta.url);
 const palette = ['#ed685e','#8bdcf7','#f8a24e','#c58b60','#79d4a9','#c49afa'];
 const VECTORS=['hero_avatar','intro_1','intro_2','intro_3',
   ...palette.map((_,index)=>'gem_'+(index+1))];
-export const SLOTS=Object.freeze([...SCENE_ASSETS,...VECTORS]);
+const POSTCARD_DEFAULTS=new Map([
+  ['scene_yard_intro','yard_bg_cold'],
+  ['ending_1','room_full'],
+  ['ending_2','yard_bg_full'],
+  ['ending_3','yard_bg_full']
+]);
+export const SLOTS=Object.freeze([...SCENE_ASSETS,...VECTORS,...POSTCARD_DEFAULTS.keys()]);
 
 const slots = new Set(SLOTS);
 const pictures = new Map();
@@ -129,8 +135,15 @@ export function preloadAssets(){
 
 export function drawAsset(ctx, slot, x, y, w, h, { contain = false } = {}) {
   if (!slots.has(slot)) return;
-  const source = pictures.get(slot) || fallbacks.get(slot);
+  const custom = pictures.get(slot);
+  const source = custom || fallbacks.get(slot) || pictures.get(POSTCARD_DEFAULTS.get(slot));
   if (!source) return;
+  if(slot==='ending_2' && !custom){
+    // Frame the decorated fir and snowmen before the wider midnight view.
+    const {naturalWidth:width,naturalHeight:height}=source;
+    ctx.drawImage(source,0,0,width*.83,height*.83,x,y,w,h);
+    return;
+  }
   if (contain) {
     const scale = Math.min(w/source.naturalWidth,h/source.naturalHeight);
     const width = source.naturalWidth*scale, height = source.naturalHeight*scale;

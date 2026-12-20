@@ -8,6 +8,9 @@ const valid = index => Number.isInteger(index) && index >= 0 && index < CELLS;
 const adjacent = (a,b) => valid(a) && valid(b) && Math.abs(row(a)-row(b))+Math.abs(col(a)-col(b)) === 1;
 const colorAt = (board,index) => board[index]?.color || 0;
 const swap = (board,a,b) => { [board[a],board[b]]=[board[b],board[a]]; };
+const unit = value => Math.max(0,Math.min(1,value));
+const smooth = value => value*value*(3-2*value);
+export const BOOSTER_IMPACT = {hammer:.52,cross:.42};
 
 function crossCells(index){
   const cells=new Set();
@@ -130,6 +133,13 @@ export class Match3 {
     this.fillStable();
   }
 
+  *snowShuffle() {
+    const before=this.board.slice();
+    this.reshuffle();
+    const origins=new Map(before.map((tile,index)=>[tile,index]));
+    yield {type:'shuffle',duration:1050,effect:{id:'shuffle',before,origins}};
+  }
+
   canSwap(a,b,free=false) {
     return adjacent(a,b) && !this.won && this.moves>0 && Boolean(this.board[a] && this.board[b]) &&
       (free || (!this.board[a].drop && !this.board[b].drop));
@@ -139,7 +149,7 @@ export class Match3 {
     if (!this.canSwap(a,b,free)) return;
     swap(this.board,a,b);
     const effect=free?{id:'glove',cells:[a,b]}:undefined;
-    yield {type:'swap',delta:new Map([[a,b-a],[b,a-b]]),duration:free?280:145,effect};
+    yield {type:'swap',delta:new Map([[a,b-a],[b,a-b]]),duration:free?650:145,effect};
     const direct=new Map();
     if(this.board[a].special) direct.set(a,this.board[b].color);
     if(this.board[b].special) direct.set(b,this.board[a].color);
@@ -166,7 +176,7 @@ export class Match3 {
     const effect={id:'hammer',cells:[index]};
     if(this.ice[index]){
       this.ice[index]--;this.score+=12;
-      yield {type:'chip',cells:new Set([index]),duration:280,effect};
+      yield {type:'chip',cells:new Set([index]),duration:720,effect};
       const drops=this.drops;
       yield* this.collectOrnaments(1);
       if(this.drops<drops) yield* this.resolve(findMatches(this.board),new Map(),[]);
@@ -211,7 +221,7 @@ export class Match3 {
         }
       }
       const impact=combo===1?effect:undefined;
-      yield {type:'clear',cells:cleared,combo,exploded,duration:impact?320:210,effect:impact};
+      yield {type:'clear',cells:cleared,combo,exploded,duration:impact?(impact.id==='hammer'?720:850):210,effect:impact};
       for(const index of cleared){
         const tile=this.board[index];
         if(this.ice[index]) { this.ice[index]--;this.score+=12*combo; }
@@ -307,29 +317,56 @@ function tileArtwork(ctx,tile,x,y,size) {
 
 export function renderBoard(ctx, size, model, {selected=-1, cursor=-1, frame, fraction=0, hint, preview, reducedMotion=false} = {}) {
   const step=size/SIZE;
+  const id=frame?.effect?.id;
+  const impact=BOOSTER_IMPACT[id] ?? 0;
+  const blast=unit((fraction-impact)/(1-impact));
+  const transfer=id==='glove'?smooth(unit((fraction-.17)/.66)):0;
   ctx.clearRect(0,0,size,size);
+  ctx.save();
+  if(id==='hammer' && !reducedMotion){
+    const shake=Math.sin(blast*32)*(1-blast)**3*step*.075;
+    ctx.translate(shake,-shake*.4);
+  }
   for(let i=0;i<CELLS;i++){
     const x=col(i)*step,y=row(i)*step;
     ctx.fillStyle=(col(i)+row(i))%2?'#203b43':'#294750';
     ctx.fillRect(x+step*.035,y+step*.035,step*.93,step*.93);
-    if(model.ice[i]) drawIce(ctx,x+step*.035,y+step*.035,step*.93,model.ice[i]);
+    const ice=model.ice[i]+Number(!reducedMotion && frame?.type==='chip' && frame.cells.has(i) && fraction<impact);
+    if(ice) drawIce(ctx,x+step*.035,y+step*.035,step*.93,ice);
     if(!preview && (i===selected || i===cursor)){
       ctx.strokeStyle=i===selected?'#ffdc92':'#c0e5e7';
       ctx.lineWidth=Math.max(2,step*.045);
       ctx.strokeRect(x+step*.065,y+step*.065,step*.87,step*.87);
     }
   }
-  const easing=frame?.type==='fall'?fraction*fraction:1-(1-fraction)**3;
+  const easing=reducedMotion?1:id==='glove'?transfer:frame?.type==='fall'?fraction*fraction:1-(1-fraction)**3;
   for(let i=0;i<CELLS;i++){
-    const tile=model.board[i];
+    const mixed=id==='shuffle' && !reducedMotion;
+    const oldTiles=mixed && fraction<.5;
+    const tile=oldTiles?frame.effect.before[i]:model.board[i];
     if(!tile) continue;
     const delta=frame?.delta?.get(i)||0;
-    const x=(col(i)+(frame?.type==='swap' && Math.abs(delta)===1?delta*(1-easing):0))*step;
-    const y=(row(i)+(Math.abs(delta)>=SIZE?delta/SIZE*(1-easing):0))*step;
+    let x=(col(i)+(frame?.type==='swap' && Math.abs(delta)===1?delta*(1-easing):0))*step;
+    let y=(row(i)+(Math.abs(delta)>=SIZE?delta/SIZE*(1-easing):0))*step;
+    if(id==='glove' && !reducedMotion){
+      const arc=Math.sin(transfer*Math.PI)*.29;
+      if(Math.abs(delta)===1) y+=Math.sign(delta)*arc*step;
+      else x-=Math.sign(delta)*arc*step;
+    }
     const hit=(frame?.type==='clear' || frame?.type==='chip') && frame.cells.has(i);
     const pop=hit && frame.type==='clear' && !tile.drop;
-    const edge=step*(pop ? .04+fraction*.28 : .04);
-    ctx.globalAlpha=pop ? 1-fraction*.95 : frame?.type==='shuffle' ? .45+fraction*.55 : 1;
+    let edge=step*(pop ? .04+blast*.28 : .04);
+    ctx.globalAlpha=pop ? 1-blast*.95 : frame?.type==='shuffle' && !id ? .45+fraction*.55 : 1;
+    if(mixed && !tile.drop){
+      const origin=frame.effect.origins.get(tile) ?? i;
+      const pull=smooth(1-Math.abs(2*fraction-1));
+      const angle=(origin*.37+fraction*2)*Math.PI*2;
+      const radius=step*(.35+origin%7*.10);
+      x+=(size/2-step/2+Math.cos(angle)*radius-x)*pull;
+      y+=(size/2-step/2+Math.sin(angle)*radius-y)*pull;
+      edge+=step*.32*pull;
+      ctx.globalAlpha=1-.88*pull;
+    }
     tileArtwork(ctx,tile,x+edge,y+edge,step-edge*2);
     if(hit && !frame.effect){
       ctx.globalAlpha=1-fraction;
@@ -344,7 +381,8 @@ export function renderBoard(ctx, size, model, {selected=-1, cursor=-1, frame, fr
   ctx.globalAlpha=1;
   if(hint) drawMoveHint(ctx,step,hint);
   if(preview) drawBoosterPreview(ctx,step,model,preview);
-  if(frame?.effect) drawBoosterEffect(ctx,step,frame.effect,reducedMotion ? .48 : fraction);
+  if(frame?.effect) drawBoosterEffect(ctx,step,frame.effect,reducedMotion ? (impact||.5)+.1 : fraction,easing,reducedMotion);
+  ctx.restore();
 }
 
 function previewCell(ctx,step,index,stroke,fill,emphasis=false){
@@ -378,59 +416,157 @@ function drawBoosterPreview(ctx,step,model,{id,origin,target}){
   ctx.restore();
 }
 
-function drawBoosterEffect(ctx,step,{id,cells=[]},phase){
-  const boardSize=step*SIZE;
+function polygon(ctx,fill,points){
+  ctx.fillStyle=fill;
+  ctx.beginPath();
+  points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));
+  ctx.closePath();
+  ctx.fill();
+}
+
+function strokeLine(ctx,color,width,x,y,toX,toY){
+  ctx.strokeStyle=color;
+  ctx.lineWidth=width;
+  ctx.beginPath();
+  ctx.moveTo(x,y);
+  ctx.lineTo(toX,toY);
+  ctx.stroke();
+}
+
+function drawHammer(ctx,phase,side,headroom){
+  const impact=BOOSTER_IMPACT.hammer;
+  const strike=phase<impact ? smooth(unit((phase-.26)/(impact-.26))) : 1;
+  const blast=unit((phase-impact)/(1-impact));
   ctx.save();
-  ctx.globalAlpha=(1-phase)*.95;
+  ctx.translate(0,-(.12+headroom*(.35+smooth(unit(phase/.26))*.65))*(1-strike));
+  ctx.scale(side,1);
+  ctx.rotate(-.1-1.04*(1-strike)+Math.sin(blast*Math.PI)*.38);
+  ctx.globalAlpha=(.45+.55*unit(phase/.14))*(1-smooth(blast));
+  strokeLine(ctx,'#204d77',.23,.16,.12,.87,.78);
+  strokeLine(ctx,'#a5e8fa',.13,.16,.10,.87,.76);
+  polygon(ctx,'#286d9d',[[-.56,-.31],[.48,-.31],[.61,-.12],[.62,.26],[.43,.37],[-.51,.37],[-.63,.22],[-.64,-.15]]);
+  polygon(ctx,'#a0e8ff',[[-.56,-.31],[.48,-.31],[.38,-.14],[-.46,-.12],[-.64,-.15]]);
+  polygon(ctx,'#55b9e9',[[-.46,-.12],[.38,-.14],[.43,.37],[-.51,.37]]);
+  polygon(ctx,'#e2fcff',[[.38,-.14],[.48,-.31],[.61,-.12],[.62,.26],[.43,.37]]);
+  strokeLine(ctx,'#d9fbff',.047,-.38,-.03,.05,-.04);
+  ctx.restore();
+
+  if(phase<impact) return;
+  ctx.globalAlpha=(1-blast)**1.3;
+  for(let i=0;i<15;i++){
+    const angle=i*2.4;
+    const distance=.12+blast*(.8+i%5*.19);
+    const x=Math.cos(angle)*distance,y=Math.sin(angle)*distance+.45*blast**2;
+    const size=(.085+i%4*.034)*(1-.5*blast);
+    polygon(ctx,i%2?'#e8fbff':'#80d8fb',[[x,y-size],[x+size,y],[x-size*.58,y+size*.6]]);
+  }
+}
+
+function drawCracker(ctx,phase,x,y){
+  const impact=BOOSTER_IMPACT.cross;
+  const blast=unit((phase-impact)/(1-impact));
+  if(phase<impact){
+    ctx.save();
+    ctx.scale(.74+.26*unit(phase/.14),.74+.26*unit(phase/.14));
+    ctx.rotate(-.45+Math.sin(phase*34)*.07);
+    polygon(ctx,'#a83b41',[[-.34,.50],[-.19,-.36],[.38,-.21],[-.16,.60]]);
+    polygon(ctx,'#e86949',[[-.26,.48],[-.13,-.30],[.28,-.19],[-.15,.46]]);
+    polygon(ctx,'#ffcd73',[[-.24,.14],[.11,.07],[-.01,.25],[-.27,.32]]);
+    ctx.fillStyle='#ffbd55';
+    ctx.beginPath();ctx.ellipse(.095,-.285,.305,.12,.25,0,Math.PI*2);ctx.fill();
+    strokeLine(ctx,'#ffe7a1',.04,.17,-.34,.33,-.56);
+    const spark=.06+.048*Math.sin(phase*60)**2;
+    ctx.fillStyle='#fff5b7';
+    ctx.beginPath();ctx.arc(.33,-.56,spark,0,Math.PI*2);ctx.fill();
+    ctx.restore();
+    return;
+  }
+  const rays=[[-1,0,x],[1,0,SIZE-x],[0,-1,y],[0,1,SIZE-y]];
+  ctx.globalAlpha=(1-blast)**1.2;
+  for(const [dx,dy,length] of rays){
+    const reach=Math.min(length,(.35+blast*27));
+    strokeLine(ctx,'#e7652b',.34,0,0,dx*reach,dy*reach);
+    strokeLine(ctx,'#ffb94d',.20,0,0,dx*reach,dy*reach);
+    strokeLine(ctx,'#fff7c5',.062,0,0,dx*reach,dy*reach);
+    for(let i=0;i<9;i++){
+      const along=reach*(.15+i*.102);
+      const spread=Math.sin(i*2.4)*(.12+.52*blast);
+      const px=dx*along-dy*spread,py=dy*along+dx*spread;
+      strokeLine(ctx,i%2?'#ffe7a1':'#ffa852',.05,px,py,px-dx*.13,py-dy*.13);
+    }
+  }
+}
+
+function drawGloves(ctx,phase,transfer,angle,reduced){
+  ctx.rotate(angle);
+  for(const direction of [-1,1]){
+    ctx.save();
+    const arc=reduced?0:Math.sin(transfer*Math.PI)*.29;
+    ctx.translate(direction===1?transfer:1-transfer,-direction*arc);
+    ctx.rotate(-angle);
+    ctx.translate(0,.23);
+    ctx.scale(direction,1);
+    ctx.rotate(-.2);
+    ctx.globalAlpha=unit(phase/.12)*unit((1-phase)/.11);
+    ctx.shadowColor='#97ffce';
+    ctx.shadowBlur=12;
+    ctx.beginPath();
+    ctx.moveTo(-.20,.13);
+    ctx.bezierCurveTo(-.28,.02,-.48,-.13,-.39,-.24);
+    ctx.quadraticCurveTo(-.33,-.31,-.22,-.20);
+    ctx.bezierCurveTo(-.25,-.61,.22,-.66,.24,-.35);
+    ctx.quadraticCurveTo(.27,-.12,.16,.14);
+    ctx.closePath();
+    const knit=ctx.createLinearGradient(0,-.55,0,.18);
+    knit.addColorStop(0,'#fff4ba');knit.addColorStop(1,'#42c4a7');
+    ctx.fillStyle=knit;ctx.fill();
+    ctx.strokeStyle='#f1ffdf';ctx.lineWidth=.035;ctx.stroke();
+    ctx.shadowBlur=0;
+    polygon(ctx,'#184f58',[[-.22,.05],[.19,.05],[.15,.20],[-.18,.20]]);
+    strokeLine(ctx,'#c1ffde',.036,-.12,-.08,.13,-.08);
+    ctx.restore();
+  }
+}
+
+function drawVortex(ctx,phase){
+  ctx.scale(1,.8);
+  const power=Math.sin(phase*Math.PI);
+  ctx.globalAlpha=.74*power;
+  for(let band=0;band<6;band++){
+    const radius=.54+band*.45;
+    const spin=phase*10+band*.86;
+    ctx.strokeStyle=band%2?'#c9e9ff':'#91d5fa';
+    ctx.lineWidth=.09+power*.14;
+    ctx.beginPath();
+    ctx.arc(0,0,radius,spin,spin+Math.PI*1.48);
+    ctx.stroke();
+  }
+  ctx.globalAlpha=power;
+  for(let i=0;i<27;i++){
+    const angle=i*2.4+phase*(12-i%4),radius=.62+i%11*.26;
+    const x=Math.cos(angle)*radius,y=Math.sin(angle)*radius;
+    for(let arm=0;arm<3;arm++){
+      const tip=angle+arm*Math.PI/3;
+      const dx=Math.cos(tip)*.093,dy=Math.sin(tip)*.093;
+      strokeLine(ctx,'#effcff',.027,x-dx,y-dy,x+dx,y+dy);
+    }
+  }
+}
+
+function drawBoosterEffect(ctx,step,{id,cells=[]},phase,transfer,reduced){
+  ctx.save();
+  ctx.scale(step,step);
   ctx.lineCap='round';
   if(id==='shuffle'){
-    ctx.translate(boardSize/2,boardSize/2);
-    ctx.strokeStyle='#efc2ff';
-    for(let band=0;band<3;band++){
-      ctx.lineWidth=step*(.075-band*.015);
-      const rotation=phase*Math.PI*2+band*.85;
-      ctx.beginPath();
-      ctx.arc(0,0,step*(.55+phase*2.8+band*.34),rotation,rotation+Math.PI*1.36);
-      ctx.stroke();
-    }
+    ctx.translate(SIZE/2,SIZE/2);
+    drawVortex(ctx,phase);
   }else{
     const [first,second]=cells;
-    const x=(col(first)+.5)*step,y=(row(first)+.5)*step;
+    const x=col(first)+.5,y=row(first)+.5;
     ctx.translate(x,y);
-    if(id==='hammer'){
-      ctx.strokeStyle='#bdf4ff';ctx.lineWidth=step*.075;
-      ctx.beginPath();ctx.arc(0,0,step*(.15+.66*phase),0,2*Math.PI);ctx.stroke();
-      ctx.fillStyle='#d7f8ff';
-      for(let shard=0;shard<7;shard++){
-        const angle=shard*2*Math.PI/7;
-        const distance=step*(.13+.68*phase);
-        const px=Math.cos(angle)*distance,py=Math.sin(angle)*distance;
-        ctx.beginPath();
-        ctx.moveTo(px,py-step*.05);
-        ctx.lineTo(px+step*.105,py+step*.015);
-        ctx.lineTo(px-step*.03,py+step*.06);
-        ctx.fill();
-      }
-    }else if(id==='cross'){
-      const reach=boardSize*Math.min(1,.08+phase*1.65);
-      ctx.strokeStyle='#ffaf57';ctx.lineWidth=step*.31;
-      ctx.beginPath();
-      ctx.moveTo(-reach,0);ctx.lineTo(reach,0);
-      ctx.moveTo(0,-reach);ctx.lineTo(0,reach);ctx.stroke();
-      ctx.strokeStyle='#fff4b5';ctx.lineWidth=step*.085;ctx.stroke();
-    }else if(id==='glove'){
-      const dx=col(second)-col(first),dy=row(second)-row(first);
-      ctx.rotate(Math.atan2(dy,dx));
-      ctx.strokeStyle='#94ffc9';ctx.lineWidth=step*.065;
-      for(const direction of [-1,1]){
-        ctx.beginPath();ctx.moveTo(0,0);
-        ctx.quadraticCurveTo(step*.5,direction*step*.57,step,0);ctx.stroke();
-        ctx.fillStyle='#e0ffe9';ctx.beginPath();
-        const position=direction===1?phase:1-phase;
-        ctx.arc(step*position,direction*step*1.14*position*(1-position),step*.075,0,2*Math.PI);
-        ctx.fill();
-      }
-    }
+    if(id==='hammer') drawHammer(ctx,phase,x<SIZE/2?1:-1,Math.min(.86,y-.37));
+    if(id==='cross') drawCracker(ctx,phase,x,y);
+    if(id==='glove') drawGloves(ctx,phase,transfer,Math.atan2(row(second)-row(first),col(second)-col(first)),reduced);
   }
   ctx.restore();
 }

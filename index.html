@@ -110,20 +110,23 @@
       </div>
     </dialog>
     <dialog class="intro-dialog friends-dialog" id="friends-scene" aria-labelledby="friends-title" aria-describedby="friends-message">
-      <div class="intro-copy">
+      <div class="phone-screen">
+        <div class="phone-camera" aria-hidden="true"></div>
         <div class="friends-heading">
           <span class="friends-envelope" aria-hidden="true">💬</span>
           <h2 id="friends-title" data-text="friendsTitle"></h2>
         </div>
-        <div class="friends-message">
-          <strong data-text="friendsSender"></strong>
-          <p id="friends-message" data-text="friendsMessage"></p>
-        </div>
-        <div class="friends-reaction" id="friends-reaction" hidden>
-          <canvas id="friends-avatar" width="112" height="112" aria-hidden="true"></canvas>
-          <div>
-            <strong data-text="hero"></strong>
-            <p id="friends-reaction-text" aria-live="polite"></p>
+        <div class="friends-chat">
+          <div class="friends-message">
+            <strong data-text="friendsSender"></strong>
+            <p id="friends-message" data-text="friendsMessage"></p>
+          </div>
+          <div class="friends-reaction" id="friends-reaction" hidden>
+            <div>
+              <strong data-text="hero"></strong>
+              <p id="friends-reaction-text" aria-live="polite"></p>
+            </div>
+            <canvas id="friends-avatar" width="112" height="112" aria-hidden="true"></canvas>
           </div>
         </div>
         <div class="intro-actions">
@@ -131,14 +134,15 @@
         </div>
       </div>
     </dialog>
-    <dialog class="intro-dialog" id="yard-intro" aria-labelledby="yard-title" aria-describedby="yard-text">
+    <dialog class="intro-dialog postcard-dialog" id="yard-intro" aria-labelledby="yard-title" aria-describedby="yard-text">
+      <canvas id="yard-art" class="intro-art" width="800" height="450" aria-hidden="true"></canvas>
       <div class="intro-copy">
         <h2 id="yard-title" data-text="yard"></h2>
         <p id="yard-text" data-text="yardIntro"></p>
         <div class="intro-actions"><button class="primary" id="yard-enter" data-text="yardEnter" autofocus></button></div>
       </div>
     </dialog>
-    <dialog class="intro-dialog finale-dialog" id="finale" aria-labelledby="finale-title" aria-describedby="finale-text">
+    <dialog class="intro-dialog postcard-dialog" id="finale" aria-labelledby="finale-title" aria-describedby="finale-text">
       <canvas id="finale-art" class="intro-art" width="800" height="450" aria-hidden="true"></canvas>
       <div class="intro-copy">
         <h2 id="finale-title"></h2>

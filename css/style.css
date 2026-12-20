@@ -99,7 +99,6 @@ h2{font-family:var(--display);font-weight:700}
 #shuffle .booster-icon{background:#704596;color:#fbf1ff}
 #cross .booster-icon{background:#a34d39;color:#fff6df}
 #glove .booster-icon{background:#487d41;color:#f4ffe6}
-.booster-label{overflow-wrap:anywhere}
 .booster-count{justify-self:end;min-width:1.2em;padding:.17rem .22rem;border-radius:.4rem;background:#ffffffa6;text-align:center;font-size:.89em;font-variant-numeric:tabular-nums}
 .boosters .booster[aria-pressed="true"]{border-color:#fff2b6;border-bottom-color:#a67739;background:linear-gradient(#fff4b3,#ffc96f);color:#523616;outline:2px solid #fff4b2;outline-offset:1px}
 dialog{width:min(calc(100% - 1.15rem),29rem);max-height:calc(100dvh - 1.25rem);overflow:auto;scrollbar-width:none;position:fixed;padding:clamp(.75rem,3.5dvh,1.5rem);border:3px solid #e9b25b;border-bottom:6px solid #ad6d37;border-radius:1.28rem;background:linear-gradient(#fff9e7,#ffebc8);color:var(--ink);text-align:center;color-scheme:light}
@@ -123,25 +122,6 @@ dialog button:focus-visible{outline-color:#187861}
 .intro-actions button{min-height:2.22rem;padding:.4rem .68rem;font-size:clamp(.77rem,3vw,.93rem)}
 .intro-skip{border-color:#c8ad7a;background:#1c343c;color:#ffeac0}
 .intro-dialog button:focus-visible{outline-color:#fff0b8}
-.friends-dialog{width:min(calc(100% - 1.2rem),31rem)}
-.friends-dialog::backdrop{background:radial-gradient(ellipse at 50% 44%,#24504cc2,#0a1823e8 80%)}
-.friends-dialog .intro-copy{gap:.75rem}
-.friends-heading{display:flex;align-items:center;gap:.63rem}
-.friends-heading h2{margin:0;color:#ffe0a0;font-size:clamp(1.28rem,5vw,1.83rem)}
-.friends-envelope{display:grid;place-items:center;flex:none;width:2.35rem;aspect-ratio:1;border:1px solid #fff2bf;border-bottom:3px solid #bc823d;border-radius:.65rem;background:linear-gradient(#fff0a5,#f5b959);color:#63401d;font-size:1.42rem;line-height:1}
-.friends-message,.friends-reaction{border:1px solid #edcc8d75;border-radius:.8rem;padding:.58rem .72rem;font-size:clamp(.8rem,3.1vw,.97rem);line-height:1.42}
-.friends-message{margin-right:clamp(.4rem,5vw,2rem);border-top-left-radius:.25rem;background:#2e5d51;color:#fff9e8}
-.friends-message strong,.friends-reaction strong{display:block;margin-bottom:.22rem;color:#ffdf91}
-.friends-reaction{display:flex;align-items:flex-start;gap:.58rem;margin-left:clamp(.4rem,5vw,2rem);border-top-right-radius:.25rem;background:#fff2d4;color:var(--ink)}
-.friends-reaction strong{color:var(--emerald)}
-.friends-reaction canvas{display:block;flex:none;width:2rem;height:2rem;border-radius:50%}
-.friends-dialog .intro-actions{justify-content:flex-end}
-.friends-dialog[open] .friends-message,.friends-reaction:not([hidden]){animation:message-arrives .28s ease-out both}
-@keyframes message-arrives{from{opacity:0;transform:translateY(.32rem)}to{opacity:1;transform:translateY(0)}}
-.finale-dialog{width:min(calc(100% - 1.2rem),42rem);text-align:center}
-.finale-dialog h2{margin:0;color:#ffe2a2}
-.finale-dialog #finale-text{min-height:4.2em;color:#fff8e5;font-size:clamp(.82rem,3.35vw,1rem);line-height:1.4}
-.finale-dialog .intro-actions{justify-content:center}
 .modal-close{position:absolute;top:.44rem;right:.46rem}
 .modal-mark{display:grid;place-items:center;width:clamp(1.95rem,8dvh,3.15rem);aspect-ratio:1;margin:0 auto .3rem;border-radius:50%;background:linear-gradient(#71c28d,#2e8863);border:2px solid #f5d98a;border-bottom-color:#b18345;color:#fff5c6;font-size:clamp(1.05rem,4.3dvh,1.72rem);line-height:1}
 dialog[data-kind="win"] .modal-mark,dialog[data-kind="ranking"] .modal-mark{background:linear-gradient(#fff6ae,#efb33d);color:#8b4d20}
@@ -192,10 +172,90 @@ dialog[data-kind="loss"] .modal-mark{background:linear-gradient(#a9e1fa,#508fb9)
   .game-panel{grid-template-columns:1fr}
   .moves-card{grid-template-columns:auto auto;align-items:center;justify-content:center;gap:.55rem}
 }
-@media(prefers-reduced-motion:reduce){.task-button.inviting,.play.inviting,.room-task-marker,.friends-dialog[open] .friends-message,.friends-reaction:not([hidden]){animation:none}}
+
 .location-switch{position:absolute;z-index:3;justify-self:end;align-self:start;margin:4.65rem max(.7rem,env(safe-area-inset-right)) 0 0;padding:.38rem .72rem;border:1px solid #e3bb75;border-radius:1.2rem;background:#184c40;color:#fff1d0;font-size:.83rem;font-weight:800;box-shadow:0 2px 7px #101b25a0}
-.friends-dialog{width:min(calc(100% - 1.2rem),24rem);border:.48rem solid #172c38;border-radius:1.95rem;box-shadow:0 0 0 1px #bd9a67,0 20px 60px #0a1823dd;background:#173b3d}
-.friends-dialog .intro-copy::before{content:"";justify-self:center;width:3.4rem;height:.32rem;border-radius:1rem;background:#111e29}
-.friends-dialog .intro-copy{padding:.75rem 1rem 1rem}
-.friends-heading{padding-bottom:.46rem;border-bottom:1px solid #f4d69635}
-.friends-reaction{justify-self:end;min-width:55%}
+.game{
+  position:relative;isolation:isolate;overflow:hidden;
+  background:
+    linear-gradient(90deg,#291c20a6,#34221c24 58%,#25191f7a),
+    url("../assets/board_bg.webp") center / cover no-repeat,
+    radial-gradient(ellipse at 64% 18%,#b87952,#6f3d39 55%,#2d2633);
+}
+.game::before{
+  content:"";position:absolute;z-index:-1;inset:-9rem 0 0;pointer-events:none;opacity:.5;
+  background:
+    radial-gradient(circle at 1.35rem 2rem,#fff6e1bb 0 1px,transparent 2px) 0 0 / 7rem 9rem,
+    radial-gradient(circle at 3.85rem 5.15rem,#fff9eb85 0 1.4px,transparent 2.7px) 0 0 / 7rem 9rem,
+    radial-gradient(circle at 6.2rem 7.2rem,#ffe8cb8f 0 1px,transparent 1.8px) 0 0 / 7rem 9rem;
+  animation:board-snow 15s linear infinite;
+}
+@keyframes board-snow{to{transform:translateY(9rem)}}
+.game-panel,.boosters{filter:drop-shadow(0 .24rem .55rem #2d142e75)}
+.board-frame{box-shadow:inset 0 0 0 2px #f7d991,0 .65rem 2.2rem #211318a8}
+.booster{gap:clamp(.16rem,1vw,.4rem);padding:.27rem clamp(.22rem,1.25vw,.55rem);font-size:clamp(.65rem,2.45vw,.86rem);letter-spacing:-.012em}
+.booster-label{display:grid;white-space:nowrap;min-width:0}
+.booster-count{padding:.12rem .18rem}
+@media(orientation:landscape){
+  .boosters{grid-template-columns:1fr}
+  .booster{font-size:clamp(.73rem,1.75vw,.93rem)}
+}
+@media(orientation:landscape) and (max-height:32rem){
+  .game{grid-template-columns:minmax(12.5rem,17rem) minmax(0,min(68vw,90dvh))}
+  .boosters{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .booster{font-size:clamp(.63rem,1.36vw,.75rem);gap:.17rem;padding-inline:.22rem}
+  .booster-icon{width:1.15rem}
+}
+@media(orientation:landscape) and (max-width:33rem){
+  .game{grid-template-columns:minmax(8.1rem,11rem) minmax(0,min(60vw,90dvh))}
+  .boosters{grid-template-columns:1fr}
+  .booster{min-height:2.25rem}
+}
+
+.friends-dialog{
+  width:min(calc(100% - 1.2rem),23rem);border:.44rem solid #202832;border-radius:2rem;
+  box-shadow:0 0 0 1px #897f79,0 0 0 .18rem #33404a,0 1.4rem 4rem #06101ad9;
+  background:#152d3b;
+}
+.friends-dialog::backdrop{background:radial-gradient(ellipse at 50% 44%,#29504dc4,#07141cee 78%)}
+.phone-screen{display:grid;background:#152d3b}
+.phone-camera{width:4.2rem;height:.94rem;margin:.44rem auto .26rem;border-radius:2rem;background:radial-gradient(circle at 77% 50%,#2a4660 0 .12rem,#171e2e .18rem,transparent .21rem),#090e18}
+.friends-heading{display:flex;align-items:center;gap:.65rem;padding:.45rem .95rem .65rem;border-bottom:1px solid #e4d5aa45}
+.friends-heading h2{margin:0;color:#fff3d8;font-family:var(--ui);font-size:clamp(1rem,4vw,1.25rem)}
+.friends-envelope{display:grid;place-items:center;flex:none;width:2rem;aspect-ratio:1;border-radius:50%;background:#286459;color:#eaffe6;font-size:1rem}
+.friends-chat{
+  display:grid;align-content:start;gap:.8rem;min-height:clamp(8rem,38dvh,18rem);padding:1rem .8rem;
+  background:linear-gradient(150deg,#103239b8,#142a43ab 57%,#15313688),url("../assets/yard_bg_full.webp") 19% center / cover,#142f43;
+}
+.friends-message,.friends-reaction{
+  border:1px solid #fff1dba6;border-radius:.96rem;padding:.62rem .78rem;
+  font-size:clamp(.8rem,3.4vw,.95rem);line-height:1.4;box-shadow:0 .24rem .6rem #0d263a57;
+}
+.friends-message{justify-self:start;max-width:88%;border-bottom-left-radius:.22rem;background:#fff7e5;color:#3e342f}
+.friends-reaction{justify-self:end;display:flex;align-items:center;gap:.54rem;max-width:88%;border-bottom-right-radius:.22rem;background:#ccebd6;color:#233f36}
+.friends-message strong,.friends-reaction strong{display:block;margin-bottom:.18rem;color:#1d6455;font-size:.82em}
+.friends-reaction canvas{display:block;flex:none;width:1.85rem;height:1.85rem;border-radius:50%}
+.friends-dialog .intro-actions{display:grid;padding:.64rem .8rem 1.3rem;position:relative}
+.friends-dialog .intro-actions::after{content:"";position:absolute;bottom:.38rem;left:50%;translate:-50%;width:5rem;height:.2rem;border-radius:1rem;background:#e2e9e2a6}
+#friends-next{border-color:#bdedca;border-bottom-color:#2d725b;background:linear-gradient(#e2ffcf,#98dcb0);color:#183d33;transition:filter .18s,transform .18s}
+#friends-next:hover{filter:brightness(1.09);transform:translateY(-1px)}
+#friends-next:active{transform:translateY(1px)}
+.friends-dialog[open] .friends-message,.friends-reaction:not([hidden]){animation:message-arrives .35s cubic-bezier(.18,.8,.28,1) both}
+.friends-message{transform-origin:bottom left}
+.friends-reaction{transform-origin:bottom right}
+@keyframes message-arrives{from{opacity:0;transform:translateY(.65rem) scale(.94)}to{opacity:1;transform:none}}
+
+.postcard-dialog{
+  width:min(calc(100% - 1.2rem),43rem);padding:clamp(.42rem,1.8vw,.8rem);text-align:center;
+  border:2px solid #e8bc78;border-radius:1.2rem;
+  background:linear-gradient(145deg,#fff7df,#e7c798);
+  box-shadow:0 1.25rem 4rem #081423b3,inset 0 0 0 2px #fff3cd;
+}
+.postcard-dialog .intro-art{border:1px solid #a77c4f;border-radius:.74rem .74rem .23rem .23rem}
+.postcard-dialog .intro-copy{gap:.54rem;padding:clamp(.7rem,2.8vw,1.35rem);background:none;color:#4c332c}
+.postcard-dialog h2{margin:0;color:#215548;text-wrap:balance}
+.postcard-dialog p{max-width:36rem;margin-inline:auto;font-size:clamp(.9rem,3.4vw,1.13rem);font-family:var(--display);line-height:1.44;text-wrap:pretty}
+.postcard-dialog .intro-actions{justify-content:center;margin-top:.22rem}
+.postcard-dialog .primary{border-color:#eeffbf;border-bottom-color:#33694a;background:linear-gradient(#d4efb6,#8bc690);color:#1d402e}
+.postcard-dialog button:focus-visible{outline-color:#21634f}
+
+@media(prefers-reduced-motion:reduce){.game::before,.task-button.inviting,.play.inviting,.room-task-marker,.friends-dialog[open] .friends-message,.friends-reaction:not([hidden]){animation:none}}

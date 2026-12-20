@@ -2,9 +2,9 @@ import { createPlatform } from './platform.js';
 import { createAudio } from './audio.js';
 import { preloadAssets, drawAsset, drawIce, drawOrnament } from './assets.js';
 import { generateLevel, TASKS, TEXT, ECONOMY, BOOSTERS, SNOWFLAKE } from './data.js';
-import { createRoom } from './room.js';
+import { createRoom, paintPostcard } from './room.js';
 import { createFinale } from './finale.js';
-import { Match3, findMove, renderBoard, SIZE } from './match3.js';
+import { Match3, findMove, renderBoard, SIZE, BOOSTER_IMPACT } from './match3.js';
 
 const platform = createPlatform({ namespace:'holiday_home',leaderboard:'holiday_home' });
 const audio = createAudio();
@@ -13,7 +13,7 @@ const ui = Object.fromEntries([
   'topbar','room','game','stars','stars-value','snowflakes','snowflakes-value','ranking','daily','language','sound','room-art','room-fx','room-hotspots',
   'intro','intro-art','intro-text','intro-count','intro-next','intro-skip',
   'friends-scene','friends-reaction','friends-reaction-text','friends-avatar','friends-next',
-  'location-switch','yard-intro','yard-enter','finale','finale-art','finale-title','finale-text','finale-continue',
+  'location-switch','yard-intro','yard-art','yard-enter','finale','finale-art','finale-title','finale-text','finale-continue',
   'speech','speech-text','avatar','speech-close','room-actions','tasks','task-badge','task-hint','play','play-level','board','combo','objectives',
   'moves','moves-card','level-title','back','modal','modal-title','modal-content','modal-actions','modal-close',
   ...Object.keys(BOOSTERS).flatMap(id=>[id,id+'-count']),
@@ -162,7 +162,7 @@ function openFriends(withSound){
   renderFriends();
   ui['friends-scene'].showModal();
   ui['friends-next'].focus({preventScroll:true});
-  if(withSound) audio.playChime();
+  if(withSound) audio.playMessage();
 }
 function advanceFriends(){
   if(!ui['friends-scene'].open) return;
@@ -170,6 +170,7 @@ function advanceFriends(){
     state.friendsScene='reaction';
     save();
     renderFriends();
+    audio.playMessage(true);
     return;
   }
   state.friendsScene=null;
@@ -180,7 +181,9 @@ function advanceFriends(){
   target.focus({preventScroll:true});
 }
 function openYardIntro(){
-  if(!ui['yard-intro'].open) ui['yard-intro'].showModal();
+  if(ui['yard-intro'].open) return;
+  paintPostcard(ui['yard-art'],'scene_yard_intro');
+  ui['yard-intro'].showModal();
 }
 
 function enterYard(){
@@ -201,8 +204,7 @@ function renderFinale(){
     finale.start();
     stopFinaleBells=audio.playBells();
   }else{
-    const canvas=ui['finale-art'];
-    drawAsset(canvas.getContext('2d'),index===0?'room_full':'yard_bg_full',0,0,canvas.width,canvas.height);
+    paintPostcard(ui['finale-art'],index===0?'ending_1':'ending_2');
     ui['finale-title'].textContent=t(index===0?'finaleDinner':'finaleYard');
     ui['finale-text'].textContent=t(index===0?'finaleDinnerText':'finaleYardText');
   }
@@ -271,6 +273,14 @@ function translate(showSpeech=false){
   document.title=t('title')+' · '+(language==='ru'?'Три в ряд':'Match 3');
   ui.room.setAttribute('aria-label',t('location'));
   document.querySelectorAll('[data-text]').forEach(node=>{node.textContent=t(node.dataset.text);});
+  for(const label of document.querySelectorAll('.booster-label')){
+    label.replaceChildren(...t(label.dataset.text).split(' ').map(word=>{
+      const line=document.createElement('span');
+      line.textContent=word;
+      return line;
+    }));
+  }
+  if(ui['friends-scene'].open) renderFriends();
   const labels={ranking:'ranking',daily:'daily',sound:'sound',back:'back','modal-close':'close','speech-close':'close',board:'board'};
   for(const [id,key] of Object.entries(labels)){
     ui[id].setAttribute('aria-label',t(key));
@@ -443,7 +453,11 @@ function nextAnimation(){
   }
   frame=next.value;
   if(reduced) frame.duration=frame.effect?100:1;
-  if(frame.effect) audio.playBooster(frame.effect.id);
+  if(frame.effect){
+    const id=frame.effect.id;
+    const delay=reduced?0:frame.duration*(BOOSTER_IMPACT[id] ?? 0)/1000;
+    audio.playBooster(id,delay);
+  }
   else if(frame.type==='swap') audio.playSwap();
   if(frame.type==='clear'){
     if(guidedMove && !state.firstMatchSeen){
@@ -587,7 +601,7 @@ function activateBooster(id){
     gameHud();
     open({kind:'booster',id});
   }else if(id==='shuffle'){
-    useBooster(id,(function*(){model.reshuffle();yield {type:'shuffle',duration:360,effect:{id}};})());
+    useBooster(id,model.snowShuffle());
   }else{
     gameHud();
     if(activeBooster){
