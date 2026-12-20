@@ -12,7 +12,7 @@ const $ = id => document.getElementById(id);
 const ui = Object.fromEntries([
   'topbar','room','game','stars','stars-value','snowflakes','snowflakes-value','ranking','daily','language','sound','room-art','room-fx','room-hotspots',
   'intro','intro-art','intro-title','intro-text','intro-count','intro-next','intro-skip',
-  'friends-scene','friends-reaction','friends-reaction-text','friends-avatar','friends-next',
+  'friends-scene','friends-reaction','friends-reaction-text','friends-next',
   'location-switch','yard-intro','yard-art','yard-enter','finale','finale-art','finale-title','finale-count','finale-text','finale-continue',
   'speech','speech-text','avatar','speech-close','room-actions','tasks','task-badge','task-hint','play','play-level','board','combo','objectives',
   'moves','moves-card','level-title','back','modal','modal-title','modal-content','modal-actions','modal-close',
@@ -933,8 +933,6 @@ async function start(){
   audio.startMusic();
   ready=true;translate(true);room.resize();
   paintSashaPortrait(ui.avatar);
-  const avatar=ui['friends-avatar'];
-  drawAsset(avatar.getContext('2d'),'hero_avatar',0,0,avatar.width,avatar.height);
   ui.daily.disabled=ui.ranking.disabled=ui.sound.disabled=ui.language.disabled=false;
   if(!state.introSeen){
     ui.intro.showModal();

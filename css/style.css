@@ -236,9 +236,8 @@ dialog[data-kind="loss"] .modal-mark{background:linear-gradient(#a9e1fa,#508fb9)
   font-size:clamp(.8rem,3.4vw,.95rem);line-height:1.4;box-shadow:0 .24rem .6rem #0d263a57;
 }
 .friends-message{justify-self:start;max-width:88%;border-bottom-left-radius:.22rem;background:#fff7e5;color:#3e342f}
-.friends-reaction{justify-self:end;display:flex;align-items:center;gap:.54rem;max-width:88%;border-bottom-right-radius:.22rem;background:#ccebd6;color:#233f36}
+.friends-reaction{justify-self:end;max-width:88%;border-bottom-right-radius:.22rem;background:#ccebd6;color:#233f36}
 .friends-message strong,.friends-reaction strong{display:block;margin-bottom:.18rem;color:#1d6455;font-size:.82em}
-.friends-reaction canvas{display:block;flex:none;width:1.85rem;height:1.85rem;border-radius:50%}
 .friends-dialog .intro-actions{display:grid;padding:.64rem .8rem 1.3rem;position:relative}
 .friends-dialog .intro-actions::after{content:"";position:absolute;bottom:.38rem;left:50%;translate:-50%;width:5rem;height:.2rem;border-radius:1rem;background:#e2e9e2a6}
 #friends-next{border-color:#bdedca;border-bottom-color:#2d725b;background:linear-gradient(#e2ffcf,#98dcb0);color:#183d33;transition:filter .18s,transform .18s}
