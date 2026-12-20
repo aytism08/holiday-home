@@ -2,15 +2,15 @@ import { SCENE_ASSETS } from './scene-assets.js';
 
 const base = new URL('../assets/', import.meta.url);
 const palette = ['#ed685e','#8bdcf7','#f8a24e','#c58b60','#79d4a9','#c49afa'];
-const VECTORS=['hero_avatar','intro_1','intro_2','intro_3',
-  ...palette.map((_,index)=>'gem_'+(index+1))];
+const INTRO_SLOTS=['intro_1','intro_2','intro_3'];
+const VECTORS=['hero_avatar',...palette.map((_,index)=>'gem_'+(index+1))];
 const POSTCARD_DEFAULTS=new Map([
   ['scene_yard_intro','yard_bg_cold'],
   ['ending_1','room_full'],
   ['ending_2','yard_bg_full'],
   ['ending_3','yard_bg_full']
 ]);
-export const SLOTS=Object.freeze([...SCENE_ASSETS,...VECTORS,...POSTCARD_DEFAULTS.keys()]);
+export const SLOTS=Object.freeze([...SCENE_ASSETS,...INTRO_SLOTS,...VECTORS,...POSTCARD_DEFAULTS.keys()]);
 
 const slots = new Set(SLOTS);
 const pictures = new Map();
@@ -123,13 +123,16 @@ function vector(slot){
 
 export function preloadAssets(){
   return loading ??= Promise.all(SLOTS.map(async slot=>{
-    if(VECTORS.includes(slot)){
-      const fallback=await load('data:image/svg+xml;charset=utf-8,'+encodeURIComponent(vector(slot)));
-      if(fallback) fallbacks.set(slot,fallback);
-    }else{
+    if(!VECTORS.includes(slot)){
       const asset=await load(new URL(slot+'.webp',base).href);
-      if(asset) pictures.set(slot,asset);
+      if(asset){
+        pictures.set(slot,asset);
+        return;
+      }
+      if(!INTRO_SLOTS.includes(slot)) return;
     }
+    const fallback=await load('data:image/svg+xml;charset=utf-8,'+encodeURIComponent(vector(slot)));
+    if(fallback) fallbacks.set(slot,fallback);
   }));
 }
 
