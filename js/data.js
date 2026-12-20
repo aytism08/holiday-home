@@ -87,6 +87,7 @@ export const SNOWFLAKE = '❄️';
 export const TEXT = {
   ru: {
     title:'Новогодний Уют', location:'Гостиная', hero:'Саша',
+    introHeadings:['Конец декабря','Пустой дом','Время действовать'],
     introSlides:[
       'Наконец-то я добрался до своего нового загородного дома! На календаре конец декабря, а вокруг одни сугробы...',
       'Внутри ни нарядной ёлки, ни гирлянд, ни огня в камине — даже обоев нет. Нельзя встречать Новый год в такой ледяной пустоте!',
@@ -126,6 +127,7 @@ export const TEXT = {
   },
   en: {
     title:'Holiday Home', location:'Living room', hero:'Sasha',
+    introHeadings:['Late December','Empty House','Time to Act'],
     introSlides:[
       "I finally made it to my new country house! It's late December, and snowdrifts cover everything outside...",
       "Inside there's no tree, no fairy lights, not even wallpaper or a fire in the hearth. I can't celebrate New Year in this freezing emptiness!",

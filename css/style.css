@@ -27,6 +27,11 @@ h1,h2,p{margin:0}
 #snowflakes .counter-icon{background:#478eb9;color:#fff}
 .room{grid-area:1/1;position:relative;min-height:0;display:grid;grid-template-rows:minmax(0,1fr) auto auto;overflow:hidden;background:#27363c}
 .room-scene,.room-scene canvas,#room-hotspots{position:absolute;inset:0;width:100%;height:100%}
+.room-scene{isolation:isolate}
+.fireplace-light{
+  position:absolute;transform:translate(-50%,-50%);pointer-events:none;mix-blend-mode:screen;opacity:0;
+  background:radial-gradient(ellipse at center,#ffbd744f,#ff993527 42%,#ee76300e 67%,transparent 78%);
+}
 .room-scene::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,#101b2570,transparent 23%,transparent 75%,#101b25a0)}
 #room-hotspots{z-index:1;pointer-events:none}
 .hotspot{position:absolute;pointer-events:auto;background:transparent;border:1px solid transparent;border-radius:16px}
@@ -264,6 +269,12 @@ dialog[data-kind="loss"] .modal-mark{background:linear-gradient(#a9e1fa,#508fb9)
   display:block;width:100%;height:100%;min-width:0;min-height:0;
   object-fit:contain;object-position:center;
 }
+#intro{overflow:hidden}
+#intro .story-art{position:absolute;inset:0;object-fit:cover}
+#intro[data-story-slot="intro_3"] .story-art{object-position:24% center}
+#intro::after{z-index:0;background:linear-gradient(180deg,transparent 46%,#08132336 63%,#081323e0)}
+#intro .story-copy{grid-row:2;z-index:1}
+#intro .story-heading h2{font-size:clamp(1.15rem,3vw,1.8rem)}
 .story-copy{
   justify-self:center;width:min(56rem,calc(100% - 2 * max(1rem,env(safe-area-inset-left),env(safe-area-inset-right))));
   margin:.25rem 0 max(clamp(.65rem,2.8dvh,1.65rem),env(safe-area-inset-bottom));

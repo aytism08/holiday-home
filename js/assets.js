@@ -10,7 +10,7 @@ const POSTCARD_DEFAULTS=new Map([
   ['ending_2','yard_bg_full'],
   ['ending_3','yard_bg_full']
 ]);
-export const SLOTS=Object.freeze([...SCENE_ASSETS,...INTRO_SLOTS,...VECTORS,...POSTCARD_DEFAULTS.keys()]);
+export const SLOTS=Object.freeze([...SCENE_ASSETS,...INTRO_SLOTS,'sasha_avatar',...VECTORS,...POSTCARD_DEFAULTS.keys()]);
 
 const slots = new Set(SLOTS);
 const pictures = new Map();
@@ -139,7 +139,8 @@ export function preloadAssets(){
 export function drawAsset(ctx, slot, x, y, w, h, { contain = false } = {}) {
   if (!slots.has(slot)) return;
   const custom = pictures.get(slot);
-  const source = custom || fallbacks.get(slot) || pictures.get(POSTCARD_DEFAULTS.get(slot));
+  const source = custom || fallbacks.get(slot) || pictures.get(POSTCARD_DEFAULTS.get(slot)) ||
+    (slot==='sasha_avatar' && fallbacks.get('hero_avatar'));
   if (!source) return;
   if(slot==='ending_2' && !custom){
     // Frame the decorated fir and snowmen before the wider midnight view.

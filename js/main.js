@@ -11,7 +11,7 @@ const audio = createAudio();
 const $ = id => document.getElementById(id);
 const ui = Object.fromEntries([
   'topbar','room','game','stars','stars-value','snowflakes','snowflakes-value','ranking','daily','language','sound','room-art','room-fx','room-hotspots',
-  'intro','intro-art','intro-text','intro-count','intro-next','intro-skip',
+  'intro','intro-art','intro-title','intro-text','intro-count','intro-next','intro-skip',
   'friends-scene','friends-reaction','friends-reaction-text','friends-avatar','friends-next',
   'location-switch','yard-intro','yard-art','yard-enter','finale','finale-art','finale-title','finale-count','finale-text','finale-continue',
   'speech','speech-text','avatar','speech-close','room-actions','tasks','task-badge','task-hint','play','play-level','board','combo','objectives',
@@ -132,6 +132,7 @@ function focusGuide(){
 function renderIntro(){
   const slides=t('introSlides');
   showStoryArt(ui['intro-art'],'intro_'+(introIndex+1));
+  ui['intro-title'].textContent=t('introHeadings')[introIndex];
   ui['intro-count'].textContent=(introIndex+1)+'/'+slides.length;
   ui['intro-text'].textContent=slides[introIndex];
   ui['intro-next'].textContent=t(introIndex===slides.length-1?'introEnter':'introNext');
@@ -931,7 +932,9 @@ async function start(){
   audio.setMuted(state.muted);
   audio.startMusic();
   ready=true;translate(true);room.resize();
-  [ui.avatar,ui['friends-avatar']].forEach(paintSashaPortrait);
+  paintSashaPortrait(ui.avatar);
+  const avatar=ui['friends-avatar'];
+  drawAsset(avatar.getContext('2d'),'hero_avatar',0,0,avatar.width,avatar.height);
   ui.daily.disabled=ui.ranking.disabled=ui.sound.disabled=ui.language.disabled=false;
   if(!state.introSeen){
     ui.intro.showModal();

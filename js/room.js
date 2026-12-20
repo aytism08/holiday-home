@@ -11,7 +11,7 @@ const roofLights=[[219,102],[238,80],[259,60],[279,40],[301,26],[324,44],[349,64
 const treeLights=[[78,52],[72,82],[93,91],[66,116],[105,115],[82,138],[43,153],[126,161],[100,176],[51,192],[78,211],[130,220]];
 
 export function paintSashaPortrait(canvas){
-  drawAsset(canvas.getContext('2d'),'hero_avatar',0,0,canvas.width,canvas.height);
+  drawAsset(canvas.getContext('2d'),'sasha_avatar',0,0,canvas.width,canvas.height);
 }
 
 export function paintStoryArt(canvas,slot){
@@ -22,19 +22,27 @@ export function paintStoryArt(canvas,slot){
 }
 
 export function showStoryArt(canvas,slot){
+  const dialog=canvas.parentElement;
+  const cover=dialog.id==='intro';
   const background=new URL('../assets/'+slot+'.webp',import.meta.url).href;
-  canvas.parentElement.style.setProperty('--story-image','url("'+background+'")');
+  dialog.dataset.storySlot=slot;
+  dialog.style.setProperty('--story-image','url("'+background+'")');
   paintStoryArt(canvas,slot);
   if(reduced) return;
   canvas.getAnimations().forEach(animation=>animation.cancel());
-  canvas.animate([{transform:'scale(.96)'},{transform:'scale(1)'}],
-    {duration:7600,easing:'cubic-bezier(.2,.55,.35,1)'});
+  canvas.animate([{scale:cover?1:.96},{scale:cover?1.035:1}],
+    {duration:7600,easing:'cubic-bezier(.2,.55,.35,1)',fill:'forwards'});
 }
 
 export function createRoom({art,effects,hotspots,hud,speech,footer,onTask}){
   const ctx=art.getContext('2d'), fx=effects.getContext('2d');
   const previousCanvas=document.createElement('canvas');
   const previousCtx=previousCanvas.getContext('2d');
+  const firelight=document.createElement('div');
+  firelight.className='fireplace-light';
+  firelight.hidden=true;
+  firelight.setAttribute('aria-hidden','true');
+  effects.before(firelight);
   let progress={}, location='room', activeTask, reveal, particles=[];
   let speechTimer, speechFadeTimer, activeMarker;
   let width=1,height=1,ratio=1,scale=1,left=0,top=0;
@@ -162,6 +170,10 @@ export function createRoom({art,effects,hotspots,hud,speech,footer,onTask}){
     ratio=Math.min(2,globalThis.devicePixelRatio || 1);
     scale=Math.min(width/W,height/H);
     left=(width-W*scale)/2;top=(height-H*scale)/2;
+    Object.assign(firelight.style,{
+      left:(left+528*scale)+'px',top:(top+269*scale)+'px',
+      width:176*scale+'px',height:60*scale+'px'
+    });
     for(const canvas of [art,effects,previousCanvas]){
       canvas.width=Math.round(width*ratio);
       canvas.height=Math.round(height*ratio);
@@ -219,7 +231,8 @@ export function createRoom({art,effects,hotspots,hud,speech,footer,onTask}){
       }
       if('fire' in progress){
         glow(531,214,26,'#ffb45f',.14+.08*Math.sin(t*8));
-        glow(530,254,55,'#fba657',.08+.04*Math.sin(t*8));
+        const fade=reveal?.id==='fire'?reveal.elapsed/duration:1;
+        firelight.style.opacity=String(fade*(.86+.06*Math.sin(t*5)));
       }
       if('decor' in progress){
         treeLights.forEach(([x,y],i)=>glow(x,y*.845,7,'#ffd583',.18+.14*Math.sin(t*3+i)));
@@ -270,6 +283,7 @@ export function createRoom({art,effects,hotspots,hud,speech,footer,onTask}){
       }));
     }
     progress=next;
+    firelight.hidden=location!=='room' || !('fire' in progress);
     activeTask=task;
     paint();marker();
   }
