@@ -1,112 +1,58 @@
-const BEATS_PER_BAR=4;
-// MIDI voicings keep E in the upper voice for a gentle change between chords.
-const CHORDS=[
-  [48,55,59,64], // Cmaj7
-  [45,55,60,64], // Am7
-  [41,57,60,64], // Fmaj7
-  [43,59,62,64]  // G6
-];
-
-function arrange(bpm, addBar){
-  const notes=[];
-  CHORDS.forEach(([root,low,mid,high],bar)=>{
-    addBar(notes,bar*BEATS_PER_BAR,root,[low,mid,high],bar);
-  });
-  notes.sort((a,b)=>a.at-b.at);
-  return {beatSeconds:60/bpm,cycle:CHORDS.length*BEATS_PER_BAR,notes};
-}
-
-const MUSIC = {
-  room:arrange(75,(notes,at,root,chord,bar)=>{
-    notes.push({at,pitch:root,length:3.85,part:'bass'});
-    chord.forEach((pitch,index)=>{
-      notes.push({at:at+index*.07,pitch,length:3.9,part:'keys'});
-    });
-    if(bar===2) notes.push({at:at+2.75,pitch:chord[2]+12,length:1.65,part:'bell'});
-  }),
-  game:arrange(96,(notes,at,root,chord)=>{
-    for(const beat of [0,2]) notes.push({at:at+beat,pitch:root,length:1.35,part:'bass'});
-    for(const beat of [0,2.5]){
-      for(const pitch of chord) notes.push({at:at+beat,pitch,length:1.16,part:'keys'});
-    }
-    notes.push({at:at+1.5,pitch:chord[0],length:.82,part:'mallet'});
-    notes.push({at:at+3.25,pitch:chord[1],length:.69,part:'mallet'});
-  })
+const TRACKS={
+  room:new URL('../assets/bgm_room.mp3',import.meta.url).href,
+  game:new URL('../assets/bgm_match3.mp3',import.meta.url).href
 };
-
-const MUSIC_LEVEL=.55;
-const MUSIC_CUTOFF={room:1200,game:1450};
-const PARTIALS = {
-  keys:[0,1,.22,.067,.024,.009],
-  bass:[0,1,.13,.031],
-  bell:[0,1,.16,.04,.087],
-  marimba:[0,1,.06,.025,.073]
-};
-const VOICES = {
-  room:{
-    keys:{timbre:'keys',volume:.031,attack:.16,body:.67},
-    bass:{timbre:'bass',volume:.027,attack:.18,body:.72},
-    bell:{timbre:'bell',volume:.011,attack:.072,body:.42}
-  },
-  game:{
-    keys:{timbre:'keys',volume:.021,attack:.081,body:.55},
-    bass:{timbre:'bass',volume:.029,attack:.095,body:.60},
-    mallet:{timbre:'marimba',volume:.029,attack:.050,body:.39}
-  }
-};
+const MUSIC_VOLUME=.25;
+const MUSIC_FADE_MS=720;
 
 export function createAudio({ documentRef = globalThis.document, windowRef = globalThis.window } = {}) {
-  let context, master, musicBuses, waves, musicTimer, nextNoteAt;
+  let context, master, tracks, musicRequest, fadeFrame;
   let scene='room';
-  const cursors={room:0,game:0};
   let muted = false;
   let musicRequested = false;
   let paused = false;
   const focusListeners = new Set();
 
   function unlock() {
-    const AudioContext = windowRef?.AudioContext || windowRef?.webkitAudioContext;
-    if (!AudioContext || paused) return;
-    if (!context) {
+    if(paused || documentRef?.hidden) return;
+    if(!tracks && documentRef?.createElement){
+      tracks=Object.fromEntries(Object.entries(TRACKS).map(([key,url])=>{
+        const track=documentRef.createElement('audio');
+        track.preload='metadata';
+        track.loop=true;
+        track.volume=0;
+        track.muted=muted;
+        track.src=url;
+        return [key,track];
+      }));
+    }
+    syncMusic();
+
+    const AudioContext=windowRef?.AudioContext || windowRef?.webkitAudioContext;
+    if(!AudioContext) return;
+    if(!context){
       try {
-        context = new AudioContext();
-        master = context.createGain();
-        master.gain.value = muted ? 0 : 0.58;
+        context=new AudioContext();
+        master=context.createGain();
+        master.gain.value=muted?0:.58;
         master.connect(context.destination);
-        waves=Object.fromEntries(Object.entries(PARTIALS).map(([name,imag])=>[
-          name,context.createPeriodicWave(new Float32Array(imag.length),Float32Array.from(imag))
-        ]));
-        musicBuses=Object.fromEntries(Object.keys(MUSIC).map(key=>{
-          const bus=context.createGain();
-          const lowpass=context.createBiquadFilter();
-          lowpass.type='lowpass';
-          lowpass.frequency.value=MUSIC_CUTOFF[key];
-          lowpass.Q.value=.55;
-          bus.gain.value=key===scene?MUSIC_LEVEL:0;
-          bus.connect(lowpass).connect(master);
-          return [key,bus];
-        }));
       } catch { return; }
     }
-    if (context.state === 'suspended') context.resume().catch(() => {});
-    syncMusic();
+    if(context.state==='suspended') context.resume().catch(()=>{});
   }
 
-  function note(frequency, duration, { delay=0, type='sine', volume=.16, end,
-                                      attack=.025, body, wave, destination=master } = {}) {
+  function note(frequency, duration, { delay=0, type='sine', volume=.16, end } = {}) {
     if (!context || !master || muted || paused || context.state === 'closed') return;
     const start = context.currentTime + delay;
     const osc = context.createOscillator();
     const gain = context.createGain();
-    if(wave) osc.setPeriodicWave(wave);
-    else osc.type=type;
+    osc.type=type;
     osc.frequency.setValueAtTime(frequency, start);
     if (end) osc.frequency.exponentialRampToValueAtTime(end, start + duration);
     gain.gain.setValueAtTime(0.0001, start);
-    gain.gain.exponentialRampToValueAtTime(volume, start + Math.min(duration / 4, attack));
-    if(body) gain.gain.exponentialRampToValueAtTime(volume*body,start+duration*.42);
+    gain.gain.exponentialRampToValueAtTime(volume, start + Math.min(duration / 4, .025));
     gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
-    osc.connect(gain).connect(destination);
+    osc.connect(gain).connect(master);
     osc.start(start);
     osc.stop(start + duration + 0.015);
     osc.onended = () => { osc.disconnect(); gain.disconnect(); };
@@ -117,54 +63,69 @@ export function createAudio({ documentRef = globalThis.document, windowRef = glo
     frequencies.forEach((frequency, index) => note(frequency, duration, { delay: index * spacing }));
   }
 
-  function scheduleMusic(){
-    const {beatSeconds,cycle,notes}=MUSIC[scene];
-    const now=context.currentTime;
-    if(nextNoteAt<now) nextNoteAt=now+.015;
-    while(nextNoteAt<now+.22){
-      const index=cursors[scene];
-      const event=notes[index];
-      const voice=VOICES[scene][event.part];
-      const frequency=440*2**((event.pitch-69)/12);
-      const duration=event.length*beatSeconds;
-      const delay=nextNoteAt-now;
-      const destination=musicBuses[scene];
-      note(frequency,duration,{volume:voice.volume,attack:voice.attack,body:voice.body,
-        wave:waves[voice.timbre],delay,destination});
-      const next=(index+1)%notes.length;
-      nextNoteAt+=(notes[next].at-event.at+(next===0?cycle:0))*beatSeconds;
-      cursors[scene]=next;
+  function cancelFade(){
+    if(fadeFrame!==undefined) windowRef.cancelAnimationFrame(fadeFrame);
+    fadeFrame=undefined;
+  }
+
+  function canPlayMusic(){
+    return musicRequested && !muted && !paused && !documentRef?.hidden;
+  }
+
+  function crossfade(next){
+    const levels=Object.values(tracks).map(track=>({
+      track,from:track.volume,to:track===next?MUSIC_VOLUME:0
+    }));
+    let start;
+    function fade(timestamp){
+      start ??= timestamp;
+      const t=Math.min(1,(timestamp-start)/MUSIC_FADE_MS);
+      const eased=t*t*(3-2*t);
+      for(const {track,from,to} of levels) track.volume=from+(to-from)*eased;
+      if(t<1) fadeFrame=windowRef.requestAnimationFrame(fade);
+      else {
+        fadeFrame=undefined;
+        for(const {track} of levels) if(track!==next) track.pause();
+      }
     }
+    fadeFrame=windowRef.requestAnimationFrame(fade);
   }
 
   function syncMusic(){
-    if(!musicRequested || !context || !musicBuses || paused || muted || context.state==='closed'){
-      clearInterval(musicTimer);
-      musicTimer=undefined;
+    if(!tracks) return;
+    if(!canPlayMusic()){
+      musicRequest=undefined;
+      cancelFade();
+      for(const track of Object.values(tracks)){
+        track.pause();
+        track.volume=0;
+      }
       return;
     }
-    if(musicTimer===undefined){
-      nextNoteAt=context.currentTime+.045;
-      musicTimer=setInterval(scheduleMusic,70);
-      scheduleMusic();
-    }
+    const next=tracks[scene];
+    if(musicRequest?.track===next) return;
+    cancelFade();
+    const request={track:next};
+    musicRequest=request;
+    // Wait for the destination MP3 to be ready before fading out the active one.
+    next.play().then(()=>{
+      if(musicRequest===request) crossfade(next);
+      else if(!canPlayMusic() || (next!==tracks[scene] && next.volume===0)) next.pause();
+    },()=>{
+      if(musicRequest===request) musicRequest=undefined;
+    });
   }
 
   function setScene(next){
-    if(!Object.hasOwn(MUSIC,next) || scene===next) return;
+    if(!Object.hasOwn(TRACKS,next) || scene===next) return;
     scene=next;
-    if(!musicBuses) return;
-    const now=context.currentTime;
-    for(const [key,bus] of Object.entries(musicBuses)){
-      bus.gain.setTargetAtTime(key===scene?MUSIC_LEVEL:0,now,.30);
-    }
-    nextNoteAt=now+.045;
-    if(musicTimer!==undefined) scheduleMusic();
+    syncMusic();
   }
 
   function setMuted(value) {
     muted = Boolean(value);
     if (master) master.gain.setTargetAtTime(muted ? 0 : 0.58, context.currentTime, 0.025);
+    if(tracks) for(const track of Object.values(tracks)) track.muted=muted;
     syncMusic();
     return muted;
   }
@@ -179,7 +140,7 @@ export function createAudio({ documentRef = globalThis.document, windowRef = glo
   function resumeAll() {
     if (!paused) return;
     paused = false;
-    if (context) unlock();
+    if (context || tracks) unlock();
   }
 
   function focusChanged(isFocused = documentRef?.hasFocus?.() ?? true) {

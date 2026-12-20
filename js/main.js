@@ -351,6 +351,7 @@ new ResizeObserver(resizeBoard).observe(ui.board);
 function setScreen(next){
   screen=next;
   audio.setScene(next);
+  audio.unlock();
   ui.room.hidden=next!=='room';
   ui.topbar.hidden=next!=='room';
   ui.game.hidden=next!=='game';
@@ -871,7 +872,7 @@ ui.ranking.addEventListener('click',async ()=>{
 ui.language.addEventListener('click',()=>{
   language=language==='ru'?'en':'ru';state.language=language;save();translate();
 });
-ui.sound.addEventListener('click',()=>{state.muted=audio.toggleMute();save();header();});
+ui.sound.addEventListener('click',()=>{state.muted=audio.toggleMute();audio.unlock();save();header();});
 ui['intro-next'].addEventListener('click',()=>{
   if(!ui.intro.open) return;
   if(introIndex+1===t('introSlides').length) finishIntro();
