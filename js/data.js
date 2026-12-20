@@ -93,8 +93,8 @@ export const TEXT = {
       'Но времени до праздника ещё хватит! Засучу рукава и превращу этот старый дом в настоящую новогоднюю сказку!'
     ],
     introNext:'Далее', introSkip:'Пропустить', introEnter:'В гостиную!',
-    friendsTitle:'Чат', friendsSender:'Друзья',
-    friendsMessage:'Саша, привет! Мы решили сделать сюрприз и едем встречать Новый год к тебе! Везём мандарины и подарки, будем к полуночи!',
+    friendsSender:'Аня', friendsInitial:'А', friendsOnline:'в сети',
+    friendsMessage:'Саша, привет! Мы с ребятами решили сделать тебе сюрприз и уже едем встречать Новый год к тебе! Везём мандарины и подарки, будем к полуночи!',
     friendsReaction:'Ого, вот это сюрприз!', friendsReply:'Ого, вот это сюрприз!', friendsPrepare:'К подготовке!',
     yard:'Дворик', yardEnter:'Во двор!', yardIntro:'В гостиной уже горят свечи и накрыт стол, а вот двор совсем занесло снегом! Пора брать лопату и расчистить дорожку к приезду друзей.',
     finaleDinner:'Гости приехали', finaleDinnerText:'Друзья уже за праздничным столом у нарядной ёлки и камина! Все в восторге от того, каким тёплым и уютным стал дом.',
@@ -132,8 +132,8 @@ export const TEXT = {
       "There's still time before midnight! Time to roll up my sleeves and turn this old house into a true winter fairy tale!"
     ],
     introNext:'Next', introSkip:'Skip', introEnter:'To the living room!',
-    friendsTitle:'Chat', friendsSender:'Friends',
-    friendsMessage:'Hi, Sasha! We decided to surprise you and come celebrate New Year’s at your place! We’re bringing mandarins and presents, and we’ll be there by midnight!',
+    friendsSender:'Anya', friendsInitial:'A', friendsOnline:'online',
+    friendsMessage:"Hey Sasha! The guys and I decided to surprise you — we're on our way to celebrate New Year at your place! Bringing tangerines and gifts, we'll be there by midnight!",
     friendsReaction:'Whoa, what a surprise!', friendsReply:'Whoa, what a surprise!', friendsPrepare:'Let’s get ready!',
     yard:'Yard', yardEnter:'To the yard!', yardIntro:'Candles are lit and the table is set inside, but the yard is buried in snow! Time to grab a shovel and clear the path before friends arrive.',
     finaleDinner:'The guests arrive', finaleDinnerText:'Friends are gathered around the festive table by the tree and fireplace! Everyone is amazed at how warm and cozy the house has become.',

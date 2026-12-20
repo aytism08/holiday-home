@@ -2,7 +2,7 @@ import { createPlatform } from './platform.js';
 import { createAudio } from './audio.js';
 import { preloadAssets, drawAsset, drawIce, drawOrnament } from './assets.js';
 import { generateLevel, TASKS, TEXT, ECONOMY, BOOSTERS, SNOWFLAKE } from './data.js';
-import { createRoom, showStoryArt } from './room.js';
+import { createRoom, paintSashaPortrait, showStoryArt } from './room.js';
 import { createFinale } from './finale.js';
 import { Match3, findMove, renderBoard, SIZE, BOOSTER_IMPACT } from './match3.js';
 
@@ -931,9 +931,7 @@ async function start(){
   audio.setMuted(state.muted);
   audio.startMusic();
   ready=true;translate(true);room.resize();
-  for(const avatar of [ui.avatar,ui['friends-avatar']]){
-    drawAsset(avatar.getContext('2d'),'hero_avatar',0,0,avatar.width,avatar.height);
-  }
+  [ui.avatar,ui['friends-avatar']].forEach(paintSashaPortrait);
   ui.daily.disabled=ui.ranking.disabled=ui.sound.disabled=ui.language.disabled=false;
   if(!state.introSeen){
     ui.intro.showModal();

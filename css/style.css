@@ -205,7 +205,7 @@ dialog[data-kind="loss"] .modal-mark{background:linear-gradient(#a9e1fa,#508fb9)
 }
 
 .friends-dialog{
-  width:min(calc(100% - 1.2rem),23rem);border:.44rem solid #202832;border-radius:2rem;
+  width:calc(100% - 1.2rem);max-width:340px;border:.44rem solid #202832;border-radius:2rem;
   box-shadow:0 0 0 1px #897f79,0 0 0 .18rem #33404a,0 1.4rem 4rem #06101ad9;
   background:#152d3b;
 }
@@ -214,9 +214,16 @@ dialog[data-kind="loss"] .modal-mark{background:linear-gradient(#a9e1fa,#508fb9)
 .phone-camera{width:4.2rem;height:.94rem;margin:.44rem auto .26rem;border-radius:2rem;background:radial-gradient(circle at 77% 50%,#2a4660 0 .12rem,#171e2e .18rem,transparent .21rem),#090e18}
 .friends-heading{display:flex;align-items:center;gap:.65rem;padding:.45rem .95rem .65rem;border-bottom:1px solid #e4d5aa45}
 .friends-heading h2{margin:0;color:#fff3d8;font-family:var(--ui);font-size:clamp(1rem,4vw,1.25rem)}
-.friends-envelope{display:grid;place-items:center;flex:none;width:2rem;aspect-ratio:1;border-radius:50%;background:#286459;color:#eaffe6;font-size:1rem}
+.friends-contact{display:grid;gap:.18rem;line-height:1.1}
+.friends-contact-avatar{
+  display:grid;place-items:center;flex:none;width:2.35rem;aspect-ratio:1;
+  border:1px solid #f9d4a2a6;border-radius:50%;background:linear-gradient(145deg,#e7ab78,#a76162);
+  color:#271b2a;font-family:var(--display);font-size:1.22rem;font-weight:700;
+}
+.friends-status{display:flex;align-items:center;gap:.33rem;color:#bbdfca;font-size:.75rem}
+.friends-status::before{content:"";width:.43rem;aspect-ratio:1;border-radius:50%;background:#89dcaa}
 .friends-chat{
-  display:grid;align-content:start;gap:.8rem;min-height:clamp(8rem,38dvh,18rem);padding:1rem .8rem;
+  display:grid;align-content:start;gap:.8rem;min-height:clamp(8rem,calc(100dvh - 10rem),29rem);padding:1rem .8rem;
   background:linear-gradient(150deg,#103239b8,#142a43ab 57%,#15313688),url("../assets/yard_bg_full.webp") 19% center / cover,#142f43;
 }
 .friends-message,.friends-reaction{
