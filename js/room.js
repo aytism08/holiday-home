@@ -8,16 +8,16 @@ const reduced=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matche
 const flakes=Array.from({length:100},(_,i)=>[(i*137)%W,(i*83)%H,9+i%13, .55+i%5*.28]);
 const roofLights=[[219,102],[238,80],[259,60],[279,40],[301,26],[324,44],[349,64],[373,83],[396,102],
   [413,78],[444,78],[474,81],[501,80],[529,78],[555,75],[237,93],[266,89],[302,88],[337,88],[363,91]];
+const treePlacement={x:8,y:41,height:225};
+const treeScale=treePlacement.height/1244;
+// Bulb centers in the cropped tree sprite's pixel coordinates.
 const treeLights=[
-  [84.4,75],[97.5,80.3],[90.8,84],[82.5,93.4],
-  [53.6,106.2],[63.8,117],[75.8,119.3],[84.8,118.9],[89.2,117.4],[96,112.2],[103.5,105.4],
-  [38.6,157.2],[41.2,161.3],[57.4,162.4],[66.4,159.1],[72.4,156.4],[80.6,154.6],
-  [87.4,149.7],[95.6,147.1],[102,144.1],[110.6,138.1],
-  [113.6,177.8],[123,177.1],[118.5,180.1],[110.2,183.1],[102.4,186.1],
-  [90.8,194.3],[83.2,194.3],[73.5,195.4],[61.5,193.2],
-  [22.1,205.6],[33.4,211.6],[39,217.6],[49.5,215],[59.6,219.1],[71.6,221.3],
-  [75.4,213.8],[85.5,216.8],[91.1,212.7],[101.2,224.3],[108.4,224.7],
-  [118.5,220.6],[123.4,218],[131.6,210.8],[136.1,206.7],[138,217.2]
+  [482,206],[451,232],[405,256],
+  [291,388],[348,445],[405,478],[467,464],[525,435],[573,399],
+  [625,567],[558,600],[506,638],[448,645],[386,667],[317,684],[262,696],[183,660],
+  [704,784],[654,779],[594,815],[542,841],[477,875],[401,901],
+  [121,925],[174,958],[214,980],[267,994],[324,1009],[389,1016],
+  [518,1023],[580,1023],[642,1011],[699,980],[747,963],[776,932]
 ];
 
 export function paintSashaPortrait(canvas){
@@ -108,7 +108,8 @@ export function createRoom({art,effects,hotspots,hud,speech,footer,onTask}){
       if(name==='room_tree'){
         context.save();
         context.imageSmoothingQuality='high';
-        drawAsset(context,artKey(name),0,0,W,H);
+        const {x,y,height}=treePlacement;
+        drawAsset(context,artKey(name),x,y,880*treeScale,height);
         context.restore();
       }else drawAsset(context,artKey(name),0,0,W,H);
     }
@@ -250,11 +251,13 @@ export function createRoom({art,effects,hotspots,hud,speech,footer,onTask}){
         firelight.style.opacity=String(fade*(.86+.06*Math.sin(t*5)));
       }
       if('decor' in progress && !('feast' in progress)){
-        glow(81,50,22,'#ffab38',.55);
-        treeLights.forEach(([x,y],i)=>{
+        const {x,y}=treePlacement;
+        glow(x+440*treeScale,y+93*treeScale,22,'#ffab38',.55);
+        treeLights.forEach(([spriteX,spriteY],i)=>{
           const pulse=.76+.20*Math.sin(t*3+i);
-          glow(x,y,7,'#ffb13a',pulse);
-          glow(x,y,2.2,'#fff4bf',pulse);
+          const bulbX=x+spriteX*treeScale, bulbY=y+spriteY*treeScale;
+          glow(bulbX,bulbY,7,'#ffb13a',pulse);
+          glow(bulbX,bulbY,2.2,'#fff4bf',pulse);
         });
       }
     }else{
