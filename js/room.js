@@ -22,21 +22,26 @@ export function createRoom({art,effects,hotspots,hud,speech,footer,onTask}){
 
   function ceilingLight(context){
     context.save();
-    context.globalAlpha=1/3;
-    context.globalCompositeOperation='screen';
-    const wash=context.createLinearGradient(0,0,0,H);
-    wash.addColorStop(0,'#ffe2aa85');
-    wash.addColorStop(.46,'#ffc07558');
-    wash.addColorStop(1,'#d38e4e38');
-    context.fillStyle=wash;
-    context.fillRect(0,0,W,H);
-    context.globalCompositeOperation='soft-light';
-    for(const [x,y,r,color] of [[300,14,290,'#fff0cbb0'],[67,173,164,'#ffbc7290'],[389,302,175,'#ffd78d98']]){
-      const bloom=context.createRadialGradient(x,y,0,x,y,r);
-      bloom.addColorStop(0,color);
-      bloom.addColorStop(1,'transparent');
-      context.fillStyle=bloom;
-      context.fillRect(x-r,y-r,r*2,r*2);
+    context.beginPath();
+    context.rect(0,0,W,H);
+    context.moveTo(192,89);
+    context.bezierCurveTo(230,38,361,38,402,89);
+    context.lineTo(402,197);
+    context.lineTo(192,197);
+    context.closePath();
+    context.clip('evenodd');
+    for(const [mode,ceiling,wall,floor] of [
+      ['overlay',.76,.68,.72],
+      ['screen',.21,.16,.12],
+      ['multiply',.12,.19,.24]
+    ]){
+      context.globalCompositeOperation=mode;
+      const wash=context.createLinearGradient(0,0,0,H);
+      wash.addColorStop(0,`rgba(255, 170, 65, ${ceiling})`);
+      wash.addColorStop(.52,`rgba(255, 170, 65, ${wall})`);
+      wash.addColorStop(1,`rgba(255, 170, 65, ${floor})`);
+      context.fillStyle=wash;
+      context.fillRect(0,0,W,H);
     }
     context.restore();
   }
@@ -54,10 +59,8 @@ export function createRoom({art,effects,hotspots,hud,speech,footer,onTask}){
     const renovated=indoor && 'wall' in steps;
     if(!renovated){
       const powered=indoor && 'light' in steps;
-      if(powered) context.filter='brightness(1.14) sepia(0.073) saturate(1.013)';
       drawAsset(context,indoor?'room_bg_cold':'yard_bg_cold',0,0,W,H);
       if(indoor && !('tidy' in steps)) drawAsset(context,'layer_room_cleanup',0,0,W,H);
-      context.filter='none';
       if(powered) ceilingLight(context);
     }else drawAsset(context,'layer_room_walls_floor',0,0,W,H);
     for(const [id,name] of chapters[location]){
