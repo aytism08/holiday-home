@@ -180,6 +180,24 @@ dialog[data-kind="loss"] .modal-mark{background:linear-gradient(#a9e1fa,#508fb9)
     url("../assets/board_bg.webp") center / cover no-repeat,
     radial-gradient(ellipse at 64% 18%,#b87952,#6f3d39 55%,#2d2633);
 }
+@media (orientation: portrait){
+  .game{
+    background:
+      linear-gradient(180deg,#101b2585,#101b254d 27%,#101b254d 73%,#101b2585),
+      url("../assets/board_bg.webp") right center / cover no-repeat,
+      radial-gradient(ellipse at 64% 18%,#b87952,#6f3d39 55%,#2d2633);
+  }
+  .room-scene::after{
+    /* The centered 600×338 canvas artwork is fitted to the viewport width. */
+    --art-half-height:calc(100vw * 169 / 600);
+    --art-edge-fade:min(6.75vw,3.5rem);
+    background:linear-gradient(180deg,
+      var(--night) calc(50% - var(--art-half-height)),
+      transparent calc(50% - var(--art-half-height) + var(--art-edge-fade)),
+      transparent calc(50% + var(--art-half-height) - var(--art-edge-fade)),
+      var(--night) calc(50% + var(--art-half-height)));
+  }
+}
 .game::before{
   content:"";position:absolute;z-index:-1;inset:-9rem 0 0;pointer-events:none;opacity:.5;
   background:
